@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Card shadow -->
+    <path
+        android:fillColor="#33001E5A"
+        android:pathData="M38,30h32a9,9 0,0 1,9 9v38a9,9 0,0 1,-9 9H38a9,9 0,0 1,-9 -9V39a9,9 0,0 1,9 -9z" />
+
+    <!-- Glossy white note card -->
+    <path android:pathData="M38,26h32a9,9 0,0 1,9 9v38a9,9 0,0 1,-9 9H38a9,9 0,0 1,-9 -9V35a9,9 0,0 1,9 -9z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="54"
+                android:startY="26"
+                android:endX="54"
+                android:endY="82">
+                <item android:offset="0.0" android:color="#FFFFFFFF" />
+                <item android:offset="1.0" android:color="#FFDDE9FF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Text lines -->
+    <path
+        android:strokeColor="#FF0A84FF"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="round"
+        android:pathData="M39,42h22M39,52h30M39,62h13" />
+
+    <!-- Pencil body -->
+    <path android:pathData="M60,83L62,71.8L75.9,52.1L84,57.9L70.2,77.6z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="62"
+                android:startY="80"
+                android:endX="82"
+                android:endY="54">
+                <item android:offset="0.0" android:color="#FFFFC247" />
+                <item android:offset="1.0" android:color="#FFFF9500" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Pencil wood tip -->
+    <path
+        android:fillColor="#FFFFE2B8"
+        android:pathData="M60,83L62,71.8L70.2,77.6z" />
+    <!-- Pencil lead -->
+    <path
+        android:fillColor="#FF3A3A4A"
+        android:pathData="M60,83L60.7,79.2L63.6,81.3z" />
+</vector>

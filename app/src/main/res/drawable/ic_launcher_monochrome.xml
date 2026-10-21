@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Card outline -->
+    <path
+        android:strokeColor="#FF000000"
+        android:strokeWidth="4"
+        android:pathData="M38,26h32a9,9 0,0 1,9 9v38a9,9 0,0 1,-9 9H38a9,9 0,0 1,-9 -9V35a9,9 0,0 1,9 -9z" />
+    <!-- Lines -->
+    <path
+        android:strokeColor="#FF000000"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="round"
+        android:pathData="M39,42h22M39,52h30M39,62h13" />
+    <!-- Pencil -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M60,83L62,71.8L75.9,52.1L84,57.9L70.2,77.6z" />
+</vector>
