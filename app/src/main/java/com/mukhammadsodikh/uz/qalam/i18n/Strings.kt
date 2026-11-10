@@ -96,7 +96,7 @@ object L {
     val noSpendDays = Str("Xarajatsiz kunlar", "Дни без трат", "No-spend days")
     val heatmap = Str("Kunlar xaritasi", "Карта дней", "Daily heatmap")
     val totalSpent = Str("Jami sarflangan", "Всего потрачено", "Total spent")
-    val export = Str("CSV sifatida ulashish", "Экспорт в CSV", "Share as CSV")
+    val export = Str("Xarajatlarni CSV fayl qilish", "Экспорт расходов в CSV-файл", "Export spending as CSV file")
     val data = Str("Ma'lumotlar", "Данные", "Data")
     val appearance = Str("Ko'rinish", "Оформление", "Appearance")
     val splashTag = Str("Qaydlar va xarajatlar", "Заметки и расходы", "Notes & spending")
@@ -105,4 +105,20 @@ object L {
     val noBudget = Str("Belgilanmagan", "Не задан", "Not set")
     val perDay = Str("kuniga", "в день", "per day")
     val vsLabel = Str("o'tgan davrga", "к прошлому", "vs last")
+
+    val frequent = Str("Tez qo'shish", "Быстро добавить", "Quick add")
+    val searchSpending = Str("Xarajatlardan qidirish", "Поиск по расходам", "Search spending")
+    val backup = Str("Hammasini JSON faylga saqlash", "Сохранить всё в JSON-файл", "Back up everything to JSON file")
+    val restore = Str("Fayldan import (CSV yoki JSON)", "Импорт из файла (CSV или JSON)", "Import from file (CSV or JSON)")
+    val backupDone = Str("Zaxira nusxa saqlandi", "Резервная копия сохранена", "Backup saved")
+    val backupFail = Str("Saqlab bo'lmadi", "Не удалось сохранить", "Couldn't save the backup")
+    val restoreDone = Str("Qo'shildi", "Добавлено", "Added")
+    val restoreFail = Str("Fayl mos kelmadi. Qalam CSV yoki JSON faylini tanlang", "Файл не подходит. Выберите CSV или JSON из Qalam", "Unsupported file. Choose a Qalam CSV or JSON file")
+    val items = Str("ta yozuv", "записей", "items")
+    val dupSkipped = Str("takroriy o'tkazildi", "дубликатов пропущено", "duplicates skipped")
+    val importHint = Str(
+        "Import mavjud ma'lumotlarni o'chirmaydi, faqat ularga qo'shadi. Takroriy yozuvlar qayta qo'shilmaydi.",
+        "Импорт ничего не удаляет, а только добавляет к текущим данным. Дубликаты не добавляются.",
+        "Import never deletes anything; it adds to your current data. Duplicates are skipped."
+    )
 }

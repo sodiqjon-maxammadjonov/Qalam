@@ -38,6 +38,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material.icons.rounded.Search
+import com.mukhammadsodikh.uz.qalam.ui.components.IosInput
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -102,8 +106,14 @@ fun ExpensesScreen(
 
     val monthSums = remember(expenses) { sums(expenses.filter { YearMonth.from(Fmt.localDate(it.date)) == ym }) }
     val todaySums = remember(expenses) { sums(expenses.filter { Fmt.localDate(it.date) == today }) }
-    val groups = remember(expenses) {
-        expenses.sortedByDescending { it.date }.groupBy { Fmt.localDate(it.date) }.toList()
+    var query by rememberSaveable { mutableStateOf("") }
+    val groups = remember(expenses, query, lang) {
+        val q = query.trim()
+        val shown = if (q.isEmpty()) expenses else expenses.filter {
+            it.title.contains(q, true) || Cat.from(it.cat).label.get(lang).contains(q, true) ||
+                Fmt.plain(it.amount).contains(q) || it.currency.contains(q, true)
+        }
+        shown.sortedByDescending { it.date }.groupBy { Fmt.localDate(it.date) }.toList()
     }
     val todayLabel = L.today.t()
     val yesterdayLabel = L.yesterday.t()
@@ -116,9 +126,18 @@ fun ExpensesScreen(
             val main = monthSums.firstOrNull()?.first ?: currentCurrency
             HeroCard(monthSums, todaySums, currentCurrency, budgets[main])
         }
+        if (expenses.isNotEmpty()) {
+            item(key = "search") {
+                IosInput(
+                    query, { query = it }, L.searchSpending.t(),
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp), leading = Icons.Rounded.Search, clearable = true
+                )
+            }
+        }
         if (groups.isEmpty()) {
             item(key = "empty") {
-                EmptyHint(Icons.Rounded.AccountBalanceWallet, L.noExpenses.t(), L.noExpensesHint.t(), Modifier.padding(top = 24.dp))
+                if (expenses.isEmpty()) EmptyHint(Icons.Rounded.AccountBalanceWallet, L.noExpenses.t(), L.noExpensesHint.t(), Modifier.padding(top = 24.dp))
+                else EmptyHint(Icons.Rounded.Search, L.noResults.t(), "", Modifier.padding(top = 24.dp))
             }
         }
         groups.forEach { (date, list) ->

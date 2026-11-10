@@ -1,7 +1,9 @@
 package com.mukhammadsodikh.uz.qalam.data
 
 import android.app.Application
+import android.content.ContentResolver
 import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
@@ -12,6 +14,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import com.mukhammadsodikh.uz.qalam.util.Export
 import java.util.Locale
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -76,6 +80,57 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setBudget(code: String, value: Double?) = updateSettings {
         it.copy(budgets = if (value == null || value <= 0.0) it.budgets - code else it.budgets + (code to value))
+    }
+
+    fun backupTo(resolver: ContentResolver, uri: Uri, done: (Boolean) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val ok = try {
+                val json = store.toJson(_notes.value, _expenses.value)
+                resolver.openOutputStream(uri, "wt")?.use { it.write(json.toByteArray(Charsets.UTF_8)) } != null
+            } catch (e: Exception) {
+                false
+            }
+            withContext(Dispatchers.Main) { done(ok) }
+        }
+    }
+
+    data class ImportResult(val added: Int, val skipped: Int)
+
+    /**
+     * Imports a Qalam JSON backup or a spending CSV and MERGES it into the current data.
+     * Nothing existing is deleted. JSON: same id is overwritten; CSV: identical rows are skipped.
+     */
+    fun importFrom(resolver: ContentResolver, uri: Uri, done: (ImportResult?) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val text = try {
+                resolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+            } catch (e: Exception) {
+                null
+            }
+            var result: ImportResult? = null
+            if (text != null) {
+                val t = text.removePrefix("\uFEFF").trimStart()
+                if (t.startsWith("{")) {
+                    store.fromJson(t)?.let { (n, e) ->
+                        val noteIds = _notes.value.map { it.id }.toSet()
+                        val expIds = _expenses.value.map { it.id }.toSet()
+                        val added = n.count { it.id !in noteIds } + e.count { it.id !in expIds }
+                        _notes.update { cur -> cur.filterNot { c -> n.any { it.id == c.id } } + n }
+                        _expenses.update { cur -> cur.filterNot { c -> e.any { it.id == c.id } } + e }
+                        result = ImportResult(added, n.size + e.size - added)
+                    }
+                } else {
+                    Export.parseCsv(t)?.let { list ->
+                        val keys = _expenses.value.map { Export.dupKey(it) }.toMutableSet()
+                        val fresh = list.filter { keys.add(Export.dupKey(it)) }
+                        _expenses.update { it + fresh }
+                        result = ImportResult(fresh.size, list.size - fresh.size)
+                    }
+                }
+                if (result != null) persist()
+            }
+            withContext(Dispatchers.Main) { done(result) }
+        }
     }
 
     private fun persist() {

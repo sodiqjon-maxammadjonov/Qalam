@@ -1,6 +1,10 @@
 package com.mukhammadsodikh.uz.qalam
 
+import android.content.Intent
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -13,7 +17,14 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,12 +51,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mukhammadsodikh.uz.qalam.data.MainViewModel
 import com.mukhammadsodikh.uz.qalam.data.Settings
 import com.mukhammadsodikh.uz.qalam.i18n.L
 import com.mukhammadsodikh.uz.qalam.i18n.t
+import com.mukhammadsodikh.uz.qalam.ui.components.CollapsedBarBackground
 import com.mukhammadsodikh.uz.qalam.ui.components.FloatingTabs
 import com.mukhammadsodikh.uz.qalam.ui.components.GlassCircleButton
 import com.mukhammadsodikh.uz.qalam.ui.components.GlassToast
@@ -70,13 +83,14 @@ private const val NEW = -1L
 private data class ToastData(val id: Long, val message: String, val action: String? = null, val onAction: (() -> Unit)? = null)
 
 @Composable
-fun QalamApp(vm: MainViewModel) {
+fun QalamApp(vm: MainViewModel, launchAction: String? = null, onActionHandled: () -> Unit = {}) {
     val settings by vm.settings.collectAsStateWithLifecycle()
-    QalamTheme(settings) { Root(vm, settings) }
+    QalamTheme(settings) { Root(vm, settings, launchAction, onActionHandled) }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Root(vm: MainViewModel, s: Settings) {
+private fun Root(vm: MainViewModel, s: Settings, launchAction: String?, onActionHandled: () -> Unit) {
     val notes by vm.notes.collectAsStateWithLifecycle()
     val expenses by vm.expenses.collectAsStateWithLifecycle()
     val c = Ios.colors
@@ -100,6 +114,23 @@ private fun Root(vm: MainViewModel, s: Settings) {
     }
     LaunchedEffect(tab) { collapsed = false }
 
+    // App shortcuts (long-press the icon) open the right editor straight away.
+    LaunchedEffect(launchAction) {
+        when (launchAction) {
+            "com.mukhammadsodikh.uz.qalam.NEW_EXPENSE" -> { tab = 1; expSheet = NEW; splash = false }
+            "com.mukhammadsodikh.uz.qalam.NEW_NOTE" -> { tab = 0; noteSheet = NEW; splash = false }
+        }
+        if (launchAction != null) onActionHandled()
+    }
+    val ctx = LocalContext.current
+    val backupOk = L.backupDone.t()
+    val backupBad = L.backupFail.t()
+    val restoreOk = L.restoreDone.t()
+    val restoreBad = L.restoreFail.t()
+    val dupLabel = L.dupSkipped.t()
+    val collapseP by animateFloatAsState(if (collapsed) 1f else 0f, spring(dampingRatio = 0.9f, stiffness = 320f), label = "collapse")
+    val cap by animateDpAsState(if (tab == 0) 980.dp else 720.dp, spring(stiffness = 300f), label = "cap")
+
     val undoLabel = L.undo.t()
     val noteDeletedMsg = L.noteDeleted.t()
     val expDeletedMsg = L.expenseDeleted.t()
@@ -118,6 +149,11 @@ private fun Root(vm: MainViewModel, s: Settings) {
 
     Box(Modifier.fillMaxSize()) {
         Wallpaper()
+        CollapsedBarBackground(collapseP, Modifier.align(Alignment.TopCenter))
+        Box(
+            Modifier.align(Alignment.Center).widthIn(max = cap).fillMaxSize()
+                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+        ) {
 
         AnimatedContent(
             targetState = tab,
@@ -150,13 +186,13 @@ private fun Root(vm: MainViewModel, s: Settings) {
         }
 
         LargeTitleBar(
-            title = tabs[tab].label, collapsed = collapsed,
+            title = tabs[tab].label, progress = collapseP,
             onSettings = { settingsOpen = true },
             modifier = Modifier.align(Alignment.TopCenter)
         )
 
         Row(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+            Modifier.align(Alignment.BottomCenter).widthIn(max = 520.dp).fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             FloatingTabs(tab, { tab = it }, tabs, collapsed, Modifier.weight(1f))
@@ -183,12 +219,22 @@ private fun Root(vm: MainViewModel, s: Settings) {
         ) {
             toast?.let { t -> GlassToast(t.message, t.action, { t.onAction?.invoke(); toastShown = false }) }
         }
+        }
 
         if (settingsOpen) {
             SettingsSheet(
                 s = s, expenses = expenses,
                 onChange = { vm.updateSettings(it) },
                 onPickCurrency = { vm.touchCurrency(it) },
+                onBackup = { uri -> vm.backupTo(ctx.contentResolver, uri) { ok -> show(if (ok) backupOk else backupBad) } },
+                onRestore = { uri ->
+                    vm.importFrom(ctx.contentResolver, uri) { r ->
+                        show(
+                            if (r == null) restoreBad
+                            else restoreOk + " " + r.added + (if (r.skipped > 0) " · " + r.skipped + " " + dupLabel else "")
+                        )
+                    }
+                },
                 onDismiss = { settingsOpen = false }
             )
         }
@@ -216,6 +262,7 @@ private fun Root(vm: MainViewModel, s: Settings) {
                 initial = expenses.firstOrNull { it.id == expSheet },
                 currentCurrency = s.currency,
                 recents = s.recents,
+                history = expenses,
                 onSave = { vm.saveExpense(it); vm.touchCurrency(it.currency) },
                 onDelete = { e ->
                     vm.deleteExpense(e.id)

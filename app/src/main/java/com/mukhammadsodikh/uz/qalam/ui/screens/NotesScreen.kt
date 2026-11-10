@@ -79,7 +79,7 @@ fun NotesScreen(
     }
     LazyVerticalStaggeredGrid(
         state = state,
-        columns = StaggeredGridCells.Fixed(2),
+        columns = StaggeredGridCells.Adaptive(150.dp),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = headerSpace(), bottom = 150.dp),
         verticalItemSpacing = 12.dp,
         horizontalArrangement = Arrangement.spacedBy(12.dp),

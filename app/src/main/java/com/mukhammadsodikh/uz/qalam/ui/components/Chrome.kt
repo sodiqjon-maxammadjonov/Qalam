@@ -30,6 +30,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -81,17 +83,23 @@ import kotlin.math.roundToInt
 @Composable
 fun headerSpace(): Dp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 108.dp
 
+/** Full-width backdrop that fades in once the large title has collapsed. */
 @Composable
-fun LargeTitleBar(title: String, collapsed: Boolean, onSettings: () -> Unit, modifier: Modifier = Modifier) {
+fun CollapsedBarBackground(progress: Float, modifier: Modifier = Modifier) {
     val c = Ios.colors
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val p by animateFloatAsState(if (collapsed) 1f else 0f, spring(dampingRatio = 0.9f, stiffness = 320f), label = "collapse")
+    Box(modifier.fillMaxWidth().height(top + 52.dp).graphicsLayer { alpha = progress }) {
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(c.bg.copy(alpha = 0.97f), c.bg.copy(alpha = 0.82f)))))
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(0.5.dp).background(c.separator))
+    }
+}
+
+@Composable
+fun LargeTitleBar(title: String, progress: Float, onSettings: () -> Unit, modifier: Modifier = Modifier) {
+    val c = Ios.colors
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val p = progress
     Box(modifier.fillMaxWidth().height(top + 108.dp)) {
-        Box(
-            Modifier.fillMaxWidth().height(top + 52.dp).graphicsLayer { alpha = p }
-                .background(Brush.verticalGradient(listOf(c.bg.copy(alpha = 0.97f), c.bg.copy(alpha = 0.82f))))
-        )
-        Box(Modifier.fillMaxWidth().padding(top = top + 52.dp).height(0.5.dp).graphicsLayer { alpha = p }.background(c.separator))
         AnimatedContent(
             targetState = title,
             transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(120)) },
@@ -177,44 +185,54 @@ fun IosSheet(
     LaunchedEffect(Unit) { hidden.animateTo(0f, spring(dampingRatio = 0.84f, stiffness = 330f)) }
     BackHandler { close() }
 
-    Box(Modifier.fillMaxSize()) {
+    val shape = RoundedCornerShape(topStart = 38.dp, topEnd = 38.dp)
+    val topGap = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val screenH = maxHeight
         Box(
             Modifier.fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.40f * (1f - hidden.value).coerceIn(0f, 1f)))
                 .plainClick { close() }
         )
-        Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(heightFraction)
-                .onSizeChanged { heightPx = it.height.coerceAtLeast(1) }
-                .graphicsLayer { translationY = hidden.value * heightPx }
-                .clip(RoundedCornerShape(topStart = 38.dp, topEnd = 38.dp))
-                .background(c.sheet)
-                .border(
-                    0.8.dp,
-                    Brush.verticalGradient(listOf(Color.White.copy(alpha = if (c.dark) 0.35f else 0.9f), Color.Transparent)),
-                    RoundedCornerShape(topStart = 38.dp, topEnd = 38.dp)
-                )
-                .imePadding()
+        // The wrapper rides above the keyboard (imePadding); the sheet shrinks to the space that is left.
+        Box(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().imePadding().padding(top = topGap),
+            contentAlignment = Alignment.BottomCenter
         ) {
-            Box(
-                Modifier.fillMaxWidth().height(28.dp).pointerInput(Unit) {
-                    detectVerticalDragGestures(
-                        onDragEnd = {
-                            if (hidden.value > 0.25f) close()
-                            else scope.launch { hidden.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 400f)) }
-                        },
-                        onDragCancel = { scope.launch { hidden.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 400f)) } },
-                        onVerticalDrag = { change, dy ->
-                            change.consume()
-                            scope.launch { hidden.snapTo((hidden.value + dy / heightPx).coerceIn(0f, 1f)) }
-                        }
+            Column(
+                Modifier.widthIn(max = 600.dp).fillMaxWidth()
+                    .heightIn(max = screenH * heightFraction).fillMaxHeight()
+                    .onSizeChanged { heightPx = it.height.coerceAtLeast(1) }
+                    .graphicsLayer { translationY = hidden.value * heightPx }
+                    .clip(shape)
+                    .background(c.sheet)
+                    .border(
+                        0.8.dp,
+                        Brush.verticalGradient(listOf(Color.White.copy(alpha = if (c.dark) 0.35f else 0.9f), Color.Transparent)),
+                        shape
                     )
-                },
-                contentAlignment = Alignment.Center
             ) {
-                Box(Modifier.width(38.dp).height(5.dp).clip(CircleShape).background(c.label3))
+                Box(
+                    Modifier.fillMaxWidth().height(28.dp).pointerInput(Unit) {
+                        detectVerticalDragGestures(
+                            onDragEnd = {
+                                if (hidden.value > 0.25f) close()
+                                else scope.launch { hidden.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 400f)) }
+                            },
+                            onDragCancel = { scope.launch { hidden.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 400f)) } },
+                            onVerticalDrag = { change, dy ->
+                                change.consume()
+                                scope.launch { hidden.snapTo((hidden.value + dy / heightPx).coerceIn(0f, 1f)) }
+                            }
+                        )
+                    },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(Modifier.width(38.dp).height(5.dp).clip(CircleShape).background(c.label3))
+                }
+                content { close() }
             }
-            content { close() }
         }
     }
 }

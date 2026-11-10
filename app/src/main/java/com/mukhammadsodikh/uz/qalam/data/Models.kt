@@ -46,28 +46,13 @@ class Store(context: Context) {
 
     fun load(): Pair<List<Note>, List<Expense>> {
         if (!file.exists()) return emptyList<Note>() to emptyList<Expense>()
-        return try {
-            val root = JSONObject(file.readText())
-            val notes = root.optJSONArray("notes").toList { o ->
-                Note(
-                    o.getLong("id"), o.optString("title"), o.optString("body"), o.optInt("color"),
-                    o.optBoolean("pinned"), o.optLong("created"), o.optLong("updated")
-                )
-            }
-            val expenses = root.optJSONArray("expenses").toList { o ->
-                Expense(
-                    o.getLong("id"), o.optString("title"), o.getDouble("amount"),
-                    o.optString("currency", "USD"), o.optString("cat", "OTHER"), o.optLong("date")
-                )
-            }
-            notes to expenses
-        } catch (e: Exception) {
-            emptyList<Note>() to emptyList<Expense>()
-        }
+        return fromJson(file.readText()) ?: (emptyList<Note>() to emptyList<Expense>())
     }
 
-    fun save(notes: List<Note>, expenses: List<Expense>) {
+    fun toJson(notes: List<Note>, expenses: List<Expense>): String {
         val root = JSONObject()
+        root.put("app", "qalam")
+        root.put("version", 1)
         root.put("notes", JSONArray().apply {
             notes.forEach { n ->
                 put(
@@ -85,10 +70,35 @@ class Store(context: Context) {
                 )
             }
         })
+        return root.toString()
+    }
+
+    /** Parses a backup/data string; null when it isn't valid. */
+    fun fromJson(text: String): Pair<List<Note>, List<Expense>>? = try {
+        val root = JSONObject(text)
+        val notes = root.optJSONArray("notes").toList { o ->
+            Note(
+                o.getLong("id"), o.optString("title"), o.optString("body"), o.optInt("color"),
+                o.optBoolean("pinned"), o.optLong("created"), o.optLong("updated")
+            )
+        }
+        val expenses = root.optJSONArray("expenses").toList { o ->
+            Expense(
+                o.getLong("id"), o.optString("title"), o.getDouble("amount"),
+                o.optString("currency", "USD"), o.optString("cat", "OTHER"), o.optLong("date")
+            )
+        }
+        if (!root.has("notes") && !root.has("expenses")) null else notes to expenses
+    } catch (e: Exception) {
+        null
+    }
+
+    fun save(notes: List<Note>, expenses: List<Expense>) {
+        val json = toJson(notes, expenses)
         val tmp = File(dir, "qalam_data.tmp")
-        tmp.writeText(root.toString())
+        tmp.writeText(json)
         if (!tmp.renameTo(file)) {
-            file.writeText(root.toString())
+            file.writeText(json)
             tmp.delete()
         }
     }

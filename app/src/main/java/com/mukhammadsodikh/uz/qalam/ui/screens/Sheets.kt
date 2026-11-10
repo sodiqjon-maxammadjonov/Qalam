@@ -50,6 +50,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -115,10 +116,10 @@ fun NoteEditorSheet(
     val tick = rememberTick()
     val shareLabel = L.share.t()
 
-    var title by remember { mutableStateOf(initial?.title ?: "") }
-    var body by remember { mutableStateOf(initial?.body ?: "") }
-    var color by remember { mutableIntStateOf(initial?.color ?: 0) }
-    var pinned by remember { mutableStateOf(initial?.pinned ?: false) }
+    var title by rememberSaveable { mutableStateOf(initial?.title ?: "") }
+    var body by rememberSaveable { mutableStateOf(initial?.body ?: "") }
+    var color by rememberSaveable { mutableIntStateOf(initial?.color ?: 0) }
+    var pinned by rememberSaveable { mutableStateOf(initial?.pinned ?: false) }
     var finished by remember { mutableStateOf(false) }
     var deleteRequested by remember { mutableStateOf(false) }
     var added by remember { mutableStateOf(setOf<String>()) }
@@ -249,6 +250,7 @@ fun ExpenseEditorSheet(
     initial: Expense?,
     currentCurrency: String,
     recents: List<String>,
+    history: List<Expense>,
     onSave: (Expense) -> Unit,
     onDelete: (Expense) -> Unit,
     onDismiss: () -> Unit
@@ -259,13 +261,20 @@ fun ExpenseEditorSheet(
     val zone = remember { ZoneId.systemDefault() }
     val focus = remember { FocusRequester() }
 
-    var smart by remember { mutableStateOf(initial?.title ?: "") }
-    var smartApplied by remember { mutableStateOf(false) }
-    var amountText by remember { mutableStateOf(initial?.let { Fmt.plain(it.amount) } ?: "") }
-    var currency by remember { mutableStateOf(initial?.currency ?: currentCurrency) }
-    var cat by remember { mutableStateOf(initial?.let { Cat.from(it.cat) } ?: Cat.FOOD) }
-    var dateMs by remember { mutableLongStateOf(initial?.date ?: System.currentTimeMillis()) }
+    var smart by rememberSaveable { mutableStateOf(initial?.title ?: "") }
+    var smartApplied by rememberSaveable { mutableStateOf(false) }
+    var amountText by rememberSaveable { mutableStateOf(initial?.let { Fmt.plain(it.amount) } ?: "") }
+    var currency by rememberSaveable { mutableStateOf(initial?.currency ?: currentCurrency) }
+    var cat by rememberSaveable { mutableStateOf(initial?.let { Cat.from(it.cat) } ?: Cat.FOOD) }
+    var dateMs by rememberSaveable { mutableLongStateOf(initial?.date ?: System.currentTimeMillis()) }
     var pickCurrency by remember { mutableStateOf(false) }
+    val frequent = remember(history) {
+        history.filter { it.title.isNotBlank() }
+            .groupBy { it.title.trim().lowercase() }.values
+            .map { l -> l.maxByOrNull { it.date }!! to l.size }
+            .sortedWith(compareByDescending<Pair<Expense, Int>> { it.second }.thenByDescending { it.first.date })
+            .take(8).map { it.first }
+    }
 
     LaunchedEffect(Unit) {
         if (initial == null) {
@@ -276,7 +285,7 @@ fun ExpenseEditorSheet(
 
     val amount = amountText.replace(" ", "").replace(',', '.').toDoubleOrNull()
     val valid = amount != null && amount > 0.0
-    val live = remember(smart) { SmartParser.parse(smart) }
+    val live = remember(smart, history) { SmartParser.parse(smart, history) }
 
     IosSheet(onDismiss = onDismiss) { close ->
         SheetBar(
@@ -300,7 +309,7 @@ fun ExpenseEditorSheet(
                 smart,
                 {
                     smart = it
-                    val r = SmartParser.parse(it)
+                    val r = SmartParser.parse(it, history)
                     if (r.amount != null) {
                         amountText = Fmt.plain(r.amount)
                         smartApplied = true
@@ -311,6 +320,31 @@ fun ExpenseEditorSheet(
                 L.smartHint.t(), Modifier.focusRequester(focus),
                 leading = Icons.Rounded.AutoAwesome, leadingTint = c.accent
             )
+
+            // one-tap repeats of things you add often
+            if (initial == null && smart.isEmpty() && frequent.isNotEmpty()) {
+                Column {
+                    Txt(L.frequent.t(), T.footnote, c.label2, Modifier.padding(start = 4.dp, bottom = 6.dp))
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        frequent.forEach { e ->
+                            Txt(
+                                e.title + " · " + Fmt.money(e.amount, e.currency), T.footnoteSemi, c.label,
+                                Modifier.clip(CircleShape).background(c.fill)
+                                    .bounceClick {
+                                        tick()
+                                        smart = e.title
+                                        smartApplied = false
+                                        amountText = Fmt.plain(e.amount)
+                                        currency = e.currency
+                                        cat = Cat.from(e.cat)
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
 
             // big amount + currency pill
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -456,7 +490,7 @@ fun CurrencyPickerSheet(selected: String, recents: List<String>, onPick: (String
 @Composable
 fun BudgetSheet(code: String, current: Double?, onSave: (Double?) -> Unit, onDismiss: () -> Unit) {
     val c = Ios.colors
-    var text by remember { mutableStateOf(current?.let { Fmt.plain(it) } ?: "") }
+    var text by rememberSaveable { mutableStateOf(current?.let { Fmt.plain(it) } ?: "") }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         delay(450)
@@ -469,7 +503,10 @@ fun BudgetSheet(code: String, current: Double?, onSave: (Double?) -> Unit, onDis
             right = L.save.t(), rightEnabled = v != null && v > 0.0,
             onRight = { onSave(v); close() }
         )
-        Column(Modifier.padding(horizontal = 24.dp, vertical = 16.dp).navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp).navigationBarsPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             Txt(L.budgetHint.t(), T.subhead, c.label2, align = TextAlign.Center)
             Spacer(Modifier.height(14.dp))
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {

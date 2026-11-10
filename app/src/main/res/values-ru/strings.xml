@@ -1,0 +1,6 @@
+<resources>
+    <string name="shortcut_expense">Новый расход</string>
+    <string name="shortcut_expense_long">Добавить новый расход</string>
+    <string name="shortcut_note">Новая заметка</string>
+    <string name="shortcut_note_long">Написать новую заметку</string>
+</resources>

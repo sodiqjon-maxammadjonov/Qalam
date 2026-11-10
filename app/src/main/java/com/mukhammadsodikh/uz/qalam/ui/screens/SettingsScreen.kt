@@ -1,6 +1,9 @@
 package com.mukhammadsodikh.uz.qalam.ui.screens
 
 import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -20,6 +23,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.Language
@@ -61,7 +66,7 @@ import com.mukhammadsodikh.uz.qalam.ui.components.plainClick
 import com.mukhammadsodikh.uz.qalam.ui.components.rememberTick
 import com.mukhammadsodikh.uz.qalam.ui.theme.Accents
 import com.mukhammadsodikh.uz.qalam.ui.theme.Ios
-import com.mukhammadsodikh.uz.qalam.util.Export
+import com.mukhammadsodikh.uz.qalam.util.Share
 
 @Composable
 private fun Row3(icon: ImageVector, color: Color, title: String, trailing: @Composable () -> Unit) {
@@ -78,12 +83,20 @@ fun SettingsSheet(
     expenses: List<Expense>,
     onChange: ((Settings) -> Settings) -> Unit,
     onPickCurrency: (String) -> Unit,
+    onBackup: (Uri) -> Unit,
+    onRestore: (Uri) -> Unit,
     onDismiss: () -> Unit
 ) {
     val c = Ios.colors
     val tick = rememberTick()
     val ctx = LocalContext.current
     var pickCurrency by remember { mutableStateOf(false) }
+    val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) onBackup(uri)
+    }
+    val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) onRestore(uri)
+    }
 
     IosSheet(onDismiss = onDismiss) { close ->
         SheetBar(title = L.settings.t(), left = null, onLeft = {}, right = L.done.t(), onRight = close)
@@ -147,21 +160,26 @@ fun SettingsSheet(
 
             SectionLabel(L.data.t())
             GroupedCard {
-                Box(
-                    Modifier.bounceClick {
-                        val send = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, "qalam-spending.csv")
-                            putExtra(Intent.EXTRA_TEXT, Export.csv(expenses))
-                        }
-                        ctx.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }
-                ) {
+                Box(Modifier.bounceClick { Share.csvFile(ctx, expenses) }) {
                     Row3(Icons.Rounded.IosShare, Color(0xFF0A84FF), L.export.t()) {
                         Icon(Icons.Rounded.ChevronRight, null, tint = c.label3)
                     }
                 }
+                Hairline(58.dp)
+                Box(Modifier.bounceClick { backupLauncher.launch("qalam-backup.json") }) {
+                    Row3(Icons.Rounded.CloudUpload, Color(0xFF30D158), L.backup.t()) {
+                        Icon(Icons.Rounded.ChevronRight, null, tint = c.label3)
+                    }
+                }
+                Hairline(58.dp)
+                Box(Modifier.bounceClick { restoreLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "application/csv", "application/vnd.ms-excel", "application/json")) }) {
+                    Row3(Icons.Rounded.CloudDownload, Color(0xFFFF9F0A), L.restore.t()) {
+                        Icon(Icons.Rounded.ChevronRight, null, tint = c.label3)
+                    }
+                }
             }
+
+            Txt(L.importHint.t(), T.footnote, c.label2, Modifier.padding(start = 32.dp, end = 32.dp, top = 8.dp))
 
             SectionLabel(L.about.t())
             GroupedCard {
