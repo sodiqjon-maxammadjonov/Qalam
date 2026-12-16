@@ -104,7 +104,7 @@ Qalam создан, чтобы им хотелось пользоваться: �
 Хочешь собрать из исходников:
 
 ```bash
-git clone https://github.com/<your-username>/qalam.git
+git clone https://github.com/sodiqjon-maxammadjonov/qalam.git
 ```
 
 Открой проект в Android Studio, дождись синхронизации Gradle и запусти на устройстве или эмуляторе.
