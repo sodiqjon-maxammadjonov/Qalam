@@ -55,6 +55,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -87,9 +89,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mukhammadsodikh.uz.qalam.R
+import com.mukhammadsodikh.uz.qalam.ui.theme.DesignStyle
 import com.mukhammadsodikh.uz.qalam.ui.theme.Ios
 import com.mukhammadsodikh.uz.qalam.ui.theme.LocalHaptics
 import com.mukhammadsodikh.uz.qalam.util.Fmt
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /* ---------------------------------------------------------------- typography (Inter ~ SF Pro) */
@@ -223,11 +227,11 @@ fun Modifier.tilt3d(maxDegrees: Float = 9f, pressScale: Float = 0.97f): Modifier
  * Liquid-glass look for the floating control layer: dimmed translucent body,
  * specular sheen, light rim and a soft shadow. Use only on bars, buttons, sheets, toasts.
  */
-fun Modifier.glass(
-    shape: Shape = RoundedCornerShape(28.dp),
-    elevation: Dp = 14.dp,
-    tint: Color = Color.Unspecified,
-    tintStrength: Float = 0.8f
+internal fun Modifier.glassBody(
+    shape: Shape,
+    elevation: Dp,
+    tint: Color,
+    tintStrength: Float
 ): Modifier = composed {
     val c = Ios.colors
     val top = if (tint.isSpecified) lerp(c.glassTop, tint, tintStrength) else c.glassTop
@@ -254,27 +258,67 @@ fun Modifier.glass(
         )
 }
 
-/** Slow, saturated colour wash behind the app: this is what the glass picks up. */
+/** Backdrop. Glass: drifting colour wash. Clay: pastel blobs. Neumorphism: flat. Skeuomorphism: linen + vignette. */
 @Composable
 fun Wallpaper(modifier: Modifier = Modifier) {
     val c = Ios.colors
     val t = rememberInfiniteTransition(label = "wallpaper")
     val a by t.animateFloat(0f, 1f, infiniteRepeatable(tween(18000, easing = LinearEasing), RepeatMode.Reverse), label = "a")
     val b by t.animateFloat(1f, 0f, infiniteRepeatable(tween(26000, easing = LinearEasing), RepeatMode.Reverse), label = "b")
-    val purple = if (c.dark) Color(0xFFBF5AF2) else Color(0xFFAF52DE)
-    val teal = if (c.dark) Color(0xFF40C8E0) else Color(0xFF30B0C7)
-    val strength = if (c.dark) 0.40f else 0.26f
-    Canvas(modifier.fillMaxSize().background(c.bg)) {
-        fun blob(color: Color, cx: Float, cy: Float, r: Float) {
-            drawCircle(
-                brush = Brush.radialGradient(listOf(color.copy(alpha = strength), Color.Transparent), center = Offset(cx, cy), radius = r),
-                radius = r,
-                center = Offset(cx, cy)
+    when (c.style) {
+        DesignStyle.GLASS -> {
+            val purple = if (c.dark) Color(0xFFBF5AF2) else Color(0xFFAF52DE)
+            val teal = if (c.dark) Color(0xFF40C8E0) else Color(0xFF30B0C7)
+            val strength = if (c.dark) 0.40f else 0.26f
+            Canvas(modifier.fillMaxSize().background(c.bg)) {
+                fun blob(color: Color, cx: Float, cy: Float, r: Float) {
+                    drawCircle(
+                        brush = Brush.radialGradient(listOf(color.copy(alpha = strength), Color.Transparent), center = Offset(cx, cy), radius = r),
+                        radius = r, center = Offset(cx, cy)
+                    )
+                }
+                blob(c.accent, size.width * (0.05f + 0.55f * a), size.height * (0.04f + 0.14f * b), size.width * 0.95f)
+                blob(purple, size.width * (0.98f - 0.45f * b), size.height * (0.42f + 0.10f * a), size.width * 0.80f)
+                blob(teal, size.width * (0.15f + 0.35f * a), size.height * (0.95f - 0.10f * b), size.width * 0.85f)
+            }
+        }
+        DesignStyle.CLAY -> {
+            val pink = Color(0xFFFF8FB8)
+            val sun = Color(0xFFFFD36B)
+            val strength = if (c.dark) 0.28f else 0.50f
+            Canvas(modifier.fillMaxSize().background(c.bg)) {
+                fun blob(color: Color, cx: Float, cy: Float, r: Float) {
+                    drawCircle(
+                        brush = Brush.radialGradient(listOf(color.copy(alpha = strength), Color.Transparent), center = Offset(cx, cy), radius = r),
+                        radius = r, center = Offset(cx, cy)
+                    )
+                }
+                blob(c.accent, size.width * (0.10f + 0.40f * a), size.height * (0.08f + 0.10f * b), size.width * 0.80f)
+                blob(pink, size.width * (0.95f - 0.35f * b), size.height * (0.50f + 0.08f * a), size.width * 0.70f)
+                blob(sun, size.width * (0.20f + 0.30f * b), size.height * (0.98f - 0.08f * a), size.width * 0.75f)
+            }
+        }
+        DesignStyle.NEU -> Box(modifier.fillMaxSize().background(c.bg))
+        DesignStyle.SKEU -> Canvas(modifier.fillMaxSize().background(c.bg)) {
+            val step = 5.dp.toPx()
+            val line = (if (c.dark) Color.White else Color.Black).copy(alpha = 0.035f)
+            var x = -size.height
+            while (x < size.width) {
+                drawLine(line, Offset(x, 0f), Offset(x + size.height, size.height), 1f)
+                x += step
+            }
+            x = 0f
+            while (x < size.width + size.height) {
+                drawLine(line, Offset(x, 0f), Offset(x - size.height, size.height), 1f)
+                x += step
+            }
+            drawRect(
+                Brush.radialGradient(
+                    listOf(Color.Transparent, Color.Black.copy(alpha = if (c.dark) 0.40f else 0.20f)),
+                    center = Offset(size.width / 2f, size.height / 2f), radius = maxOf(size.width, size.height) * 0.78f
+                )
             )
         }
-        blob(c.accent, size.width * (0.05f + 0.55f * a), size.height * (0.04f + 0.14f * b), size.width * 0.95f)
-        blob(purple, size.width * (0.98f - 0.45f * b), size.height * (0.42f + 0.10f * a), size.width * 0.80f)
-        blob(teal, size.width * (0.15f + 0.35f * a), size.height * (0.95f - 0.10f * b), size.width * 0.85f)
     }
 }
 
@@ -297,14 +341,19 @@ fun IosButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, 
     val c = Ios.colors
     val tick = rememberTick()
     val base = if (color.isSpecified) color else c.accent
-    val bg = if (filled) Brush.verticalGradient(listOf(lerp(base, Color.White, 0.16f), base)) else SolidColor(base.copy(alpha = 0.15f))
+    val bg = SolidColor(base.copy(alpha = 0.15f))
     Box(
         modifier
             .height(52.dp)
             .graphicsLayer { alpha = if (enabled) 1f else 0.4f }
             .then(if (enabled) Modifier.bounceClick { tick(); onClick() } else Modifier)
-            .clip(CircleShape)
-            .background(bg),
+            .then(
+                when {
+                    filled -> Modifier.glass(CircleShape, 10.dp, base, 0.92f)
+                    c.style == DesignStyle.GLASS -> Modifier.clip(CircleShape).background(bg)
+                    else -> Modifier.glass(CircleShape, 8.dp)
+                }
+            ),
         contentAlignment = Alignment.Center
     ) {
         Txt(text, T.headline, if (filled) Color.White else base, Modifier.padding(horizontal = 28.dp), maxLines = 1)
@@ -325,7 +374,7 @@ fun IosInput(
 ) {
     val c = Ios.colors
     Row(
-        modifier.fillMaxWidth().height(46.dp).clip(shape).background(c.fill).padding(horizontal = 12.dp),
+        modifier.fillMaxWidth().height(46.dp).insetSurface(shape).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (leading != null) {
@@ -353,15 +402,15 @@ fun IosSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
     val c = Ios.colors
     val tick = rememberTick()
     val x by animateFloatAsState(if (checked) 1f else 0f, spring(dampingRatio = 0.7f, stiffness = 500f), label = "switch")
-    val track = lerp(Color(0x52787880), c.green, x.coerceIn(0f, 1f))
+    val off = if (c.style == DesignStyle.GLASS) Color(0x52787880) else null
+    val track = if (off != null) lerp(off, c.green, x.coerceIn(0f, 1f)) else null
     Box(
-        Modifier.width(51.dp).height(31.dp).clip(CircleShape).background(track)
+        Modifier.width(51.dp).height(31.dp)
+            .insetSurface(CircleShape, track)
+            .then(if (track == null && checked) Modifier.background(c.green.copy(alpha = 0.55f * x.coerceIn(0f, 1f))) else Modifier)
             .plainClick { tick(); onChange(!checked) }.padding(2.dp)
     ) {
-        Box(
-            Modifier.offset(x = (20f * x).dp).size(27.dp)
-                .shadow(3.dp, CircleShape).background(Color.White, CircleShape)
-        )
+        Box(Modifier.offset(x = (20f * x).dp).size(27.dp).thumbSurface(CircleShape))
     }
 }
 
@@ -369,14 +418,11 @@ fun IosSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
 fun IosSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val c = Ios.colors
     val tick = rememberTick()
-    BoxWithConstraints(modifier.height(38.dp).clip(RoundedCornerShape(11.dp)).background(c.fill).padding(2.dp)) {
+    BoxWithConstraints(modifier.height(38.dp).insetSurface(RoundedCornerShape(11.dp)).padding(2.dp)) {
         val w = maxWidth / options.size
         val x by animateDpAsState(w * selected, spring(dampingRatio = 0.8f, stiffness = 520f), label = "segment")
         Box(
-            Modifier.offset(x = x).width(w).fillMaxHeight()
-                .shadow(2.dp, RoundedCornerShape(9.dp))
-                .clip(RoundedCornerShape(9.dp))
-                .background(if (c.dark) Color(0xFF636366) else Color.White)
+            Modifier.offset(x = x).width(w).fillMaxHeight().thumbSurface(RoundedCornerShape(9.dp))
         )
         Row(Modifier.fillMaxSize()) {
             options.forEachIndexed { i, o ->
@@ -390,9 +436,22 @@ fun IosSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, 
 
 @Composable
 fun IosIconSquare(icon: ImageVector, color: Color, size: Dp = 32.dp) {
+    val st = Ios.colors.style
     Box(
         Modifier.size(size).clip(RoundedCornerShape(size * 0.28f))
-            .background(Brush.verticalGradient(listOf(lerp(color, Color.White, 0.22f), color))),
+            .background(Brush.verticalGradient(listOf(lerp(color, Color.White, 0.22f), color)))
+            .then(
+                when (st) {
+                    DesignStyle.CLAY -> Modifier.drawBehind {
+                        drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.55f), Color.Transparent), center = Offset(this.size.width * 0.28f, this.size.height * 0.2f), radius = this.size.width * 0.8f))
+                        drawRect(Brush.linearGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.18f)), start = Offset(this.size.width * 0.4f, this.size.height * 0.4f), end = Offset(this.size.width, this.size.height)))
+                    }
+                    DesignStyle.SKEU -> Modifier.drawBehind {
+                        drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.42f), Color.Transparent), startY = 0f, endY = this.size.height * 0.5f), size = androidx.compose.ui.geometry.Size(this.size.width, this.size.height * 0.5f))
+                    }.border(0.8.dp, Color.Black.copy(alpha = 0.28f), RoundedCornerShape(size * 0.28f))
+                    else -> Modifier
+                }
+            ),
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, null, tint = Color.White, modifier = Modifier.size(size * 0.58f))
@@ -404,7 +463,7 @@ fun IosIconSquare(icon: ImageVector, color: Color, size: Dp = 32.dp) {
 @Composable
 fun GroupedCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(22.dp)).background(Ios.colors.card),
+        modifier.fillMaxWidth().padding(horizontal = 16.dp).cardSurface(RoundedCornerShape(22.dp)),
         content = content
     )
 }
@@ -448,4 +507,21 @@ fun CountUp(value: Double, code: String, style: TextStyle, color: Color, modifie
         progress.animateTo(1f, tween(900, easing = FastOutSlowInEasing))
     }
     Txt(Fmt.money(value * progress.value, code), style, color, modifier, maxLines = 1)
+}
+
+/** Fade + rise + tiny scale, delayed by `index`: sections glide in one after another. */
+fun Modifier.staggerIn(index: Int, stepMs: Long = 55L): Modifier = composed {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(index * stepMs)
+        shown = true
+    }
+    val a by animateFloatAsState(if (shown) 1f else 0f, spring(dampingRatio = 0.8f, stiffness = 160f), label = "stagger")
+    graphicsLayer {
+        alpha = a.coerceIn(0f, 1f)
+        translationY = (1f - a) * 46f
+        val sc = 0.96f + 0.04f * a
+        scaleX = sc
+        scaleY = sc
+    }
 }

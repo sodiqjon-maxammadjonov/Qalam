@@ -24,4 +24,20 @@ object Share {
         }
         ctx.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
+
+    /** Everything (notes + spending) as a real .json file in the share sheet. */
+    fun jsonFile(ctx: Context, json: String) {
+        val dir = File(ctx.cacheDir, "exports").apply { mkdirs() }
+        val file = File(dir, "qalam-backup-" + LocalDate.now() + ".json")
+        file.writeText(json, Charsets.UTF_8)
+        val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", file)
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "application/json"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, file.name)
+            clipData = ClipData.newRawUri(file.name, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        ctx.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
 }

@@ -46,6 +46,10 @@ import com.mukhammadsodikh.uz.qalam.data.Note
 import com.mukhammadsodikh.uz.qalam.i18n.L
 import com.mukhammadsodikh.uz.qalam.i18n.LocalLang
 import com.mukhammadsodikh.uz.qalam.i18n.t
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import com.mukhammadsodikh.uz.qalam.ui.components.cardSurface
+import com.mukhammadsodikh.uz.qalam.ui.theme.DesignStyle
 import com.mukhammadsodikh.uz.qalam.ui.components.EmptyHint
 import com.mukhammadsodikh.uz.qalam.ui.components.IosInput
 import com.mukhammadsodikh.uz.qalam.ui.components.T
@@ -133,11 +137,19 @@ private fun NoteCard(n: Note, index: Int, modifier: Modifier, onClick: () -> Uni
                 scaleY = 0.94f + 0.06f * a
             }
             .tilt3d(6f, 0.97f)
-            .shadow(if (c.dark) 0.dp else 8.dp, shape, ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.14f))
-            .clip(shape)
-            .background(c.card)
-            .background(if (tinted) tint.copy(alpha = if (c.dark) 0.20f else 0.16f) else Color.Transparent)
-            .border(0.6.dp, if (tinted) tint.copy(alpha = 0.30f) else c.separator, shape)
+            .cardSurface(shape, if (tinted) tint else Color.Unspecified)
+            .then(
+                if (c.style == DesignStyle.SKEU) Modifier.drawBehind {
+                    // ruled paper with a red margin
+                    val lc = (if (c.dark) Color.White else Color(0xFF3A6EA5)).copy(alpha = if (c.dark) 0.10f else 0.22f)
+                    var y = 46.dp.toPx()
+                    while (y < size.height - 6.dp.toPx()) {
+                        drawLine(lc, Offset(0f, y), Offset(size.width, y), 1f)
+                        y += 20.dp.toPx()
+                    }
+                    drawLine(Color(0xFFE05B5B).copy(alpha = if (c.dark) 0.30f else 0.45f), Offset(10.dp.toPx(), 0f), Offset(10.dp.toPx(), size.height), 1.2f)
+                } else Modifier
+            )
             .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() }, indication = null,
                 onClick = onClick, onLongClick = onLongClick

@@ -121,4 +121,22 @@ object L {
         "Импорт ничего не удаляет, а только добавляет к текущим данным. Дубликаты не добавляются.",
         "Import never deletes anything; it adds to your current data. Duplicates are skipped."
     )
+    val design = Str("Dizayn uslubi", "Стиль дизайна", "Design style")
+    val designHint = Str(
+        "Butun ilova ko'rinishi bir zumda o'zgaradi.",
+        "Весь вид приложения меняется мгновенно.",
+        "The whole app changes its look instantly."
+    )
+    val styleGlassDesc = Str("Shaffof, yengil, yaltiroq", "Прозрачный, лёгкий, блестящий", "Frosted, light, airy")
+    val styleClayDesc = Str("Yumshoq, shirin, o'yinchoqdek", "Мягкий, пухлый, игрушечный", "Soft, puffy, playful")
+    val styleNeuDesc = Str("Tekis, yumshoq soyalar", "Плоский, мягкие тени", "Flat with soft shadows")
+    val styleSkeuDesc = Str("Qog'oz, metall, haqiqiy", "Бумага, металл, реальность", "Paper, metal, real")
+    val exportTitle = Str("Eksport", "Экспорт", "Export")
+    val exportCsvTitle = Str("Xarajatlar, CSV", "Расходы, CSV", "Spending, CSV")
+    val exportCsvSub = Str("Jadval fayli: Excel, Google Sheets", "Табличный файл: Excel, Google Sheets", "Spreadsheet file: Excel, Google Sheets")
+    val exportJsonTitle = Str("Hammasi, JSON", "Всё, JSON", "Everything, JSON")
+    val exportJsonSub = Str("Qaydlar + xarajatlar, qayta import uchun", "Заметки + расходы, для повторного импорта", "Notes + spending, to import again")
+    val importTitle = Str("Fayldan import", "Импорт из файла", "Import from file")
+    val importSub = Str("CSV yoki JSON, mavjud ma'lumotga qo'shiladi", "CSV или JSON, добавляется к данным", "CSV or JSON, added to your data")
+    val exportAction = Str("Fayl ulashish oynasi ochiladi", "Откроется окно отправки файла", "Opens the file share sheet")
 }

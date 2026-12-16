@@ -2,6 +2,7 @@ package com.mukhammadsodikh.uz.qalam
 
 import android.content.Intent
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -16,6 +17,7 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
@@ -51,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -128,6 +131,15 @@ private fun Root(vm: MainViewModel, s: Settings, launchAction: String?, onAction
     val restoreOk = L.restoreDone.t()
     val restoreBad = L.restoreFail.t()
     val dupLabel = L.dupSkipped.t()
+    val reveal = remember { Animatable(0f) }
+    var firstStyle by remember { mutableStateOf(true) }
+    LaunchedEffect(s.style) {
+        if (firstStyle) firstStyle = false
+        else {
+            reveal.snapTo(1f)
+            reveal.animateTo(0f, tween(600))
+        }
+    }
     val collapseP by animateFloatAsState(if (collapsed) 1f else 0f, spring(dampingRatio = 0.9f, stiffness = 320f), label = "collapse")
     val cap by animateDpAsState(if (tab == 0) 980.dp else 720.dp, spring(stiffness = 300f), label = "cap")
 
@@ -221,13 +233,15 @@ private fun Root(vm: MainViewModel, s: Settings, launchAction: String?, onAction
         }
         }
 
+        // soft wipe whenever the design style changes
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = reveal.value }.background(c.bg))
+
         if (settingsOpen) {
             SettingsSheet(
-                s = s, expenses = expenses,
+                s = s, notes = notes, expenses = expenses,
                 onChange = { vm.updateSettings(it) },
                 onPickCurrency = { vm.touchCurrency(it) },
-                onBackup = { uri -> vm.backupTo(ctx.contentResolver, uri) { ok -> show(if (ok) backupOk else backupBad) } },
-                onRestore = { uri ->
+                onImport = { uri ->
                     vm.importFrom(ctx.contentResolver, uri) { r ->
                         show(
                             if (r == null) restoreBad

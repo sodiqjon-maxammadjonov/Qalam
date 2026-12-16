@@ -71,6 +71,9 @@ import com.mukhammadsodikh.uz.qalam.ui.components.T
 import com.mukhammadsodikh.uz.qalam.ui.components.Txt
 import com.mukhammadsodikh.uz.qalam.ui.components.headerSpace
 import com.mukhammadsodikh.uz.qalam.ui.components.plainClick
+import com.mukhammadsodikh.uz.qalam.ui.components.softShadow
+import com.mukhammadsodikh.uz.qalam.ui.components.staggerIn
+import com.mukhammadsodikh.uz.qalam.ui.theme.DesignStyle
 import com.mukhammadsodikh.uz.qalam.ui.components.rememberTick
 import com.mukhammadsodikh.uz.qalam.ui.components.tilt3d
 import com.mukhammadsodikh.uz.qalam.ui.theme.Ios
@@ -140,14 +143,14 @@ fun ExpensesScreen(
                 else EmptyHint(Icons.Rounded.Search, L.noResults.t(), "", Modifier.padding(top = 24.dp))
             }
         }
-        groups.forEach { (date, list) ->
+        groups.forEachIndexed { gi, (date, list) ->
             item(key = "g" + date.toString()) {
                 val label = when (date) {
                     today -> todayLabel
                     today.minusDays(1) -> yesterdayLabel
                     else -> Fmt.dateOf(date, lang)
                 }
-                Column(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().staggerIn(gi.coerceAtMost(6), 40L)) {
                     Row(Modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 22.dp, bottom = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                         Txt(label, T.footnoteSemi, c.label2, Modifier.weight(1f), maxLines = 1)
                         Txt(
@@ -181,7 +184,16 @@ private fun HeroCard(month: List<Pair<String, Double>>, todaySums: List<Pair<Str
             .fillMaxWidth()
             .heightIn(min = 196.dp)
             .tilt3d(9f, 0.985f)
-            .shadow(26.dp, shape, ambientColor = c.accent, spotColor = c.accent)
+            .then(
+                when (c.style) {
+                    DesignStyle.GLASS -> Modifier.shadow(26.dp, shape, ambientColor = c.accent, spotColor = c.accent)
+                    DesignStyle.NEU -> Modifier
+                        .softShadow(c.shadowDark, 9.dp, 9.dp, 22.dp, shape, 0.6f)
+                        .softShadow(c.shadowLight, (-9).dp, (-9).dp, 22.dp, shape, if (c.dark) 0.4f else 0.95f)
+                    DesignStyle.CLAY -> Modifier.softShadow(lerp(c.accent, Color.Black, 0.3f), 0.dp, 14.dp, 32.dp, shape, 0.55f)
+                    DesignStyle.SKEU -> Modifier.softShadow(Color.Black, 0.dp, 6.dp, 18.dp, shape, 0.5f)
+                }
+            )
             .clip(shape)
             .background(Brush.linearGradient(listOf(lerp(c.accent, Color.White, 0.22f), c.accent, lerp(c.accent, Color.Black, 0.5f))))
             .drawBehind {
@@ -195,6 +207,24 @@ private fun HeroCard(month: List<Pair<String, Double>>, todaySums: List<Pair<Str
                         start = Offset.Zero, end = Offset(size.width * 0.7f, size.height * 0.8f)
                     )
                 )
+            }
+            .drawBehind {
+                when (c.style) {
+                    DesignStyle.CLAY -> {
+                        drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.45f), Color.Transparent), center = Offset(size.width * 0.2f, size.height * 0.12f), radius = size.width * 0.7f))
+                        drawRect(Brush.linearGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.28f)), start = Offset(size.width * 0.4f, size.height * 0.4f), end = Offset(size.width, size.height)))
+                    }
+                    DesignStyle.SKEU -> {
+                        drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.30f), Color.Transparent), startY = 0f, endY = size.height * 0.45f), size = androidx.compose.ui.geometry.Size(size.width, size.height * 0.45f))
+                        drawRoundRect(
+                            Color.White.copy(alpha = 0.55f), topLeft = Offset(10.dp.toPx(), 10.dp.toPx()),
+                            size = androidx.compose.ui.geometry.Size(size.width - 20.dp.toPx(), size.height - 20.dp.toPx()),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(22.dp.toPx()),
+                            style = Stroke(1.6.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(14f, 10f)))
+                        )
+                    }
+                    else -> {}
+                }
             }
             .padding(22.dp)
     ) {

@@ -80,7 +80,9 @@ import com.mukhammadsodikh.uz.qalam.ui.components.T
 import com.mukhammadsodikh.uz.qalam.ui.components.Txt
 import com.mukhammadsodikh.uz.qalam.ui.components.bounceClick
 import com.mukhammadsodikh.uz.qalam.ui.components.headerSpace
+import com.mukhammadsodikh.uz.qalam.ui.components.cardSurface
 import com.mukhammadsodikh.uz.qalam.ui.components.plainClick
+import com.mukhammadsodikh.uz.qalam.ui.components.staggerIn
 import com.mukhammadsodikh.uz.qalam.ui.components.rememberTick
 import com.mukhammadsodikh.uz.qalam.ui.components.tilt3d
 import com.mukhammadsodikh.uz.qalam.ui.theme.Ios
@@ -261,7 +263,7 @@ fun StatsScreen(
 
             // ---- budget (month view only)
             if (period == 1) {
-                BudgetCard(total, budget, cur, offset == 0) { onEditBudget(cur) }
+                Box(Modifier.staggerIn(1)) { BudgetCard(total, budget, cur, offset == 0) { onEditBudget(cur) } }
             }
 
             // ---- smart insights
@@ -273,8 +275,8 @@ fun StatsScreen(
                 if (noSpend != null) add(Triple(Icons.Rounded.EmojiEvents, c.orange to L.noSpendDays.t(), noSpend.toString()))
                 add(Triple(Icons.Rounded.AutoAwesome, Color(0xFFBF5AF2) to L.biggest.t(), Fmt.money(items.maxOfOrNull { it.amount } ?: 0.0, cur)))
             }
-            tiles.chunked(2).forEach { pair ->
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            tiles.chunked(2).forEachIndexed { ti, pair ->
+                Row(Modifier.staggerIn(2 + ti).padding(horizontal = 16.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     pair.forEach { (icon, meta, value) -> InsightTile(icon, meta.first, meta.second, value, Modifier.weight(1f)) }
                     if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
@@ -283,7 +285,7 @@ fun StatsScreen(
             // ---- trend
             SectionLabel(L.trend.t())
             Column(
-                Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(c.card).padding(16.dp)
+                Modifier.staggerIn(5).padding(horizontal = 16.dp).fillMaxWidth().cardSurface(RoundedCornerShape(22.dp)).padding(16.dp)
             ) {
                 val head = if (selBar in buckets.indices) barName(selBar) + " · " + Fmt.money(buckets[selBar], cur) else Fmt.money(buckets.maxOrNull() ?: 0.0, cur) + " ↑"
                 Txt(head, T.subheadSemi, if (selBar >= 0) c.accent else c.label2, maxLines = 1)
@@ -294,12 +296,12 @@ fun StatsScreen(
             // ---- heatmap (month)
             if (period == 1) {
                 SectionLabel(L.heatmap.t())
-                Heatmap(span.start, buckets, locale, if (offset == 0) today else null)
+                Box(Modifier.staggerIn(6)) { Heatmap(span.start, buckets, locale, if (offset == 0) today else null) }
             }
 
             // ---- donut
             SectionLabel(L.byCategory.t())
-            Donut(byCat, cur, total)
+            Box(Modifier.staggerIn(7)) { Donut(byCat, cur, total) }
             GroupedCard(Modifier.padding(top = 12.dp)) {
                 byCat.forEachIndexed { i, (cat, v) ->
                     if (i > 0) Hairline(62.dp)
@@ -320,7 +322,7 @@ fun StatsScreen(
 @Composable
 private fun InsightTile(icon: androidx.compose.ui.graphics.vector.ImageVector, color: Color, label: String, value: String, modifier: Modifier) {
     val c = Ios.colors
-    Column(modifier.clip(RoundedCornerShape(20.dp)).background(c.card).padding(14.dp)) {
+    Column(modifier.cardSurface(RoundedCornerShape(20.dp)).padding(14.dp)) {
         IosIconSquare(icon, color, 30.dp)
         Spacer(Modifier.height(10.dp))
         Txt(label, T.footnote, c.label2, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -341,7 +343,7 @@ private fun BudgetCard(total: Double, budget: Double?, code: String, isCurrent: 
     }
     Column(
         Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp)).background(c.card).bounceClick { tick(); onEdit() }.padding(16.dp)
+            .cardSurface(RoundedCornerShape(22.dp)).bounceClick { tick(); onEdit() }.padding(16.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Txt(L.budget.t(), T.subheadSemi, c.label, Modifier.weight(1f))
@@ -405,7 +407,7 @@ private fun Heatmap(start: LocalDate, perDay: List<Double>, locale: Locale, toda
     val cells = lead + perDay.size
     val rows = (cells + 6) / 7
     Column(
-        Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(c.card).padding(14.dp),
+        Modifier.padding(horizontal = 16.dp).fillMaxWidth().cardSurface(RoundedCornerShape(22.dp)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

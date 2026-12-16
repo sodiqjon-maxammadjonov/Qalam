@@ -79,6 +79,7 @@ import com.mukhammadsodikh.uz.qalam.ui.components.SheetBar
 import com.mukhammadsodikh.uz.qalam.ui.components.T
 import com.mukhammadsodikh.uz.qalam.ui.components.Txt
 import com.mukhammadsodikh.uz.qalam.ui.components.bounceClick
+import com.mukhammadsodikh.uz.qalam.ui.components.cardSurface
 import com.mukhammadsodikh.uz.qalam.ui.components.glass
 import com.mukhammadsodikh.uz.qalam.ui.components.plainClick
 import com.mukhammadsodikh.uz.qalam.ui.components.rememberTick
@@ -397,7 +398,7 @@ fun ExpenseEditorSheet(
 
             // date row
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.card).padding(horizontal = 16.dp, vertical = 8.dp),
+                Modifier.fillMaxWidth().cardSurface(RoundedCornerShape(18.dp)).padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Txt(L.date.t(), T.body, c.label, Modifier.weight(1f))
@@ -454,7 +455,7 @@ fun CurrencyPickerSheet(selected: String, recents: List<String>, onPick: (String
     IosSheet(onDismiss = onDismiss, heightFraction = 0.9f) { close ->
         SheetBar(title = L.currency.t(), left = L.cancelAction.t(), onLeft = close, right = null, onRight = {})
         IosInput(query, { query = it }, L.searchCurrency.t(), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), leading = Icons.Rounded.Search, clearable = true)
-        Box(Modifier.weight(1f).padding(horizontal = 16.dp).clip(RoundedCornerShape(22.dp)).background(c.card)) {
+        Box(Modifier.weight(1f).padding(horizontal = 16.dp).cardSurface(RoundedCornerShape(22.dp))) {
             LazyColumn(Modifier.fillMaxSize()) {
                 items(shown.size, key = { shown[it].code }) { idx ->
                     val cu = shown[idx]

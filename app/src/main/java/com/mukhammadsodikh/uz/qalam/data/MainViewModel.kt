@@ -51,6 +51,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             theme = prefs.getInt("theme", 0),
             dynamic = prefs.getBoolean("dynamic", false),
             accent = prefs.getInt("accent", 0),
+            style = prefs.getInt("style", 0),
             haptics = prefs.getBoolean("haptics", true),
             currency = prefs.getString("currency", "USD") ?: "USD",
             recents = (prefs.getString("recents", "") ?: "").split(",").filter { it.isNotBlank() },
@@ -67,7 +68,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val s = _settings.value
         prefs.edit()
             .putString("lang", s.lang).putInt("theme", s.theme).putBoolean("dynamic", s.dynamic)
-            .putInt("accent", s.accent).putBoolean("haptics", s.haptics)
+            .putInt("accent", s.accent).putInt("style", s.style).putBoolean("haptics", s.haptics)
             .putString("currency", s.currency).putString("recents", s.recents.joinToString(","))
             .putString("budgets", s.budgets.entries.joinToString(";") { it.key + ":" + it.value })
             .apply()
@@ -82,18 +83,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         it.copy(budgets = if (value == null || value <= 0.0) it.budgets - code else it.budgets + (code to value))
     }
 
-    fun backupTo(resolver: ContentResolver, uri: Uri, done: (Boolean) -> Unit) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val ok = try {
-                val json = store.toJson(_notes.value, _expenses.value)
-                resolver.openOutputStream(uri, "wt")?.use { it.write(json.toByteArray(Charsets.UTF_8)) } != null
-            } catch (e: Exception) {
-                false
-            }
-            withContext(Dispatchers.Main) { done(ok) }
-        }
-    }
-
     data class ImportResult(val added: Int, val skipped: Int)
 
     /**
@@ -102,7 +91,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun importFrom(resolver: ContentResolver, uri: Uri, done: (ImportResult?) -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
-            val text = try {
+            val text: String? = try {
                 resolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
             } catch (e: Exception) {
                 null
@@ -111,7 +100,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (text != null) {
                 val t = text.removePrefix("\uFEFF").trimStart()
                 if (t.startsWith("{")) {
-                    store.fromJson(t)?.let { (n, e) ->
+                    Store.fromJson(t)?.let { (n, e) ->
                         val noteIds = _notes.value.map { it.id }.toSet()
                         val expIds = _expenses.value.map { it.id }.toSet()
                         val added = n.count { it.id !in noteIds } + e.count { it.id !in expIds }

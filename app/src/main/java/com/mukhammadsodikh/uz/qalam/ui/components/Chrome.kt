@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -56,11 +57,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -275,6 +281,7 @@ fun GlassToast(message: String, action: String?, onAction: () -> Unit, modifier:
 
 /* ---------------------------------------------------------------- splash */
 
+/** The Qalam mark, animated: the note is written line by line, the pencil follows, a sparkle pops. */
 @Composable
 fun SplashOverlay(onDone: () -> Unit) {
     val c = Ios.colors
@@ -283,21 +290,40 @@ fun SplashOverlay(onDone: () -> Unit) {
     val fade = remember { Animatable(0f) }
     val pop = remember { Animatable(0.4f) }
     val ring = remember { Animatable(0f) }
-    val shine = remember { Animatable(0f) }
+    val write = remember { Animatable(0f) }
+    val settle = remember { Animatable(0f) }
+    val spark = remember { Animatable(0f) }
     val out = remember { Animatable(1f) }
     var letters by remember { mutableIntStateOf(0) }
+
+    val pencil = remember {
+        Path().apply { moveTo(60f, 83f); lineTo(62f, 71.8f); lineTo(75.9f, 52.1f); lineTo(84f, 57.9f); lineTo(70.2f, 77.6f); close() }
+    }
+    val pencilTip = remember {
+        Path().apply { moveTo(60f, 83f); lineTo(62f, 71.8f); lineTo(70.2f, 77.6f); close() }
+    }
+    val star = remember {
+        Path().apply {
+            val r = 9f
+            val k = 2.4f
+            moveTo(0f, -r); quadraticBezierTo(k, -k, r, 0f); quadraticBezierTo(k, k, 0f, r)
+            quadraticBezierTo(-k, k, -r, 0f); quadraticBezierTo(-k, -k, 0f, -r); close()
+        }
+    }
 
     LaunchedEffect(Unit) {
         launch { fade.animateTo(1f, tween(380)) }
         launch { pop.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 180f)) }
         launch { ring.animateTo(1f, tween(1500, easing = FastOutSlowInEasing)) }
-        launch { delay(450); shine.animateTo(1f, tween(1000, easing = FastOutSlowInEasing)) }
         delay(500)
+        write.animateTo(3f, tween(1200, easing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)))
+        launch { settle.animateTo(1f, tween(450, easing = FastOutSlowInEasing)) }
+        launch { spark.animateTo(1f, spring(dampingRatio = 0.35f, stiffness = 260f)) }
         for (i in 1..word.length) {
             letters = i
-            delay(75)
+            delay(65)
         }
-        delay(750)
+        delay(800)
         out.animateTo(0f, tween(450))
         onDone()
     }
@@ -321,20 +347,44 @@ fun SplashOverlay(onDone: () -> Unit) {
                 }
                 Box(
                     Modifier.size(118.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value; alpha = fade.value }
-                        .glass(RoundedCornerShape(34.dp), 26.dp, c.accent, 0.9f)
-                        .drawWithContent {
-                            drawContent()
-                            val x = -size.width * 0.5f + shine.value * size.width * 2f
-                            drawRect(
-                                Brush.linearGradient(
-                                    listOf(Color.Transparent, Color.White.copy(alpha = 0.55f), Color.Transparent),
-                                    start = Offset(x - 60f, 0f), end = Offset(x + 60f, size.height)
-                                )
-                            )
-                        },
+                        .glass(RoundedCornerShape(34.dp), 26.dp, c.accent, 0.9f),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Rounded.Edit, null, tint = Color.White, modifier = Modifier.size(56.dp))
+                    Canvas(Modifier.fillMaxSize()) {
+                        val k = size.width / 108f * 1.28f
+                        withTransform({
+                            translate(size.width / 2f, size.height / 2f)
+                            scale(k, k, Offset.Zero)
+                            translate(-56.5f, -55f)
+                        }) {
+                            drawRoundRect(
+                                Brush.verticalGradient(listOf(Color.White, Color(0xFFDDE9FF)), startY = 26f, endY = 82f),
+                                topLeft = Offset(29f, 26f), size = Size(50f, 56f), cornerRadius = CornerRadius(9f)
+                            )
+                            val ys = floatArrayOf(42f, 52f, 62f)
+                            val lens = floatArrayOf(22f, 30f, 13f)
+                            for (i in 0..2) {
+                                val p = (write.value - i).coerceIn(0f, 1f)
+                                if (p > 0f) drawLine(Color(0xFF0A84FF), Offset(39f, ys[i]), Offset(39f + lens[i] * p, ys[i]), strokeWidth = 4.5f, cap = StrokeCap.Round)
+                            }
+                            val w = write.value.coerceIn(0f, 3f)
+                            val wi = w.coerceAtMost(2.999f).toInt()
+                            val fr = w - wi
+                            val wx = 39f + lens[wi] * fr
+                            val wy = ys[wi]
+                            val tx = wx + (60f - wx) * settle.value
+                            val ty = wy + (83f - wy) * settle.value
+                            translate(tx - 60f, ty - 83f) {
+                                drawPath(pencil, Color(0xFFFFB020))
+                                drawPath(pencilTip, Color(0xFFFFE2B8))
+                            }
+                            if (spark.value > 0.01f) {
+                                scale(spark.value, spark.value, Offset(80f, 26f)) {
+                                    translate(80f, 26f) { drawPath(star, Color(0xFFFFE066)) }
+                                }
+                            }
+                        }
+                    }
                 }
             }
             Spacer(Modifier.height(18.dp))
