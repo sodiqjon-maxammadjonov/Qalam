@@ -1,0 +1,6 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_bg" android:orientation="horizontal" android:gravity="center" android:padding="8dp">
+    <ImageView android:id="@+id/action0" android:src="@drawable/swallow" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:padding="9dp"/>
+<ImageView android:id="@+id/action1" android:src="@drawable/ic_notebooktext" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:padding="9dp"/>
+<ImageView android:id="@+id/action2" android:src="@drawable/ic_wallet" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:padding="9dp"/>
+<ImageView android:id="@+id/action3" android:src="@drawable/ic_sparkles" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:padding="9dp"/>
+</LinearLayout>

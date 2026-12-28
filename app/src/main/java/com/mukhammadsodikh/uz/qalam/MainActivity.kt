@@ -2,29 +2,424 @@ package com.mukhammadsodikh.uz.qalam
 
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import android.view.WindowManager
+import android.widget.Toast
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import com.mukhammadsodikh.uz.qalam.data.MainViewModel
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.*
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.res.*
+import androidx.compose.ui.text.*
+import androidx.compose.ui.text.font.*
+import androidx.compose.ui.text.input.*
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
+import java.time.*
+import kotlinx.coroutines.delay
 
-class MainActivity : ComponentActivity() {
-    private val vm: MainViewModel by viewModels()
-    private var launchAction by mutableStateOf<String?>(null)
+class MainActivity : FragmentActivity() {
+    val book by viewModels<Book>()
+    private var auth = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) launchAction = intent?.action
-        setContent { QalamApp(vm, launchAction) { launchAction = null } }
+        enableEdgeToEdge()
+        if (savedInstanceState == null) open(intent)
+        setContent { Sumori(book) }
+    }
+
+    private fun open(intent: Intent) {
+        book.pendingAction = intent.getStringExtra("open").orEmpty()
+        book.session++
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        setIntent(intent)
-        launchAction = intent.action
+        open(intent)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations && !auth && !book.handoff) {
+            if (book.p.lock || book.decoded.isNotEmpty()) book.unlocked = false
+        }
+    }
+
+    fun verify(t: Words, onSuccess: () -> Unit) {
+        val flags =
+            BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        if (
+            BiometricManager.from(this).canAuthenticate(flags) != BiometricManager.BIOMETRIC_SUCCESS
+        ) {
+            book.notice = "lockError"
+            return
+        }
+        auth = true
+        val prompt =
+            BiometricPrompt(
+                this,
+                ContextCompat.getMainExecutor(this),
+                object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(
+                        result: BiometricPrompt.AuthenticationResult
+                    ) {
+                        auth = false
+                        onSuccess()
+                    }
+
+                    override fun onAuthenticationError(code: Int, message: CharSequence) {
+                        auth = false
+                    }
+                },
+            )
+        prompt.authenticate(
+            BiometricPrompt.PromptInfo.Builder()
+                .setTitle("Sumori")
+                .setSubtitle(t("unlock"))
+                .setAllowedAuthenticators(flags)
+                .build()
+        )
+    }
+
+    fun notifyPermission() {
+        if (
+            android.os.Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+                    android.content.pm.PackageManager.PERMISSION_GRANTED
+        )
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 991)
+    }
+}
+
+@Composable
+fun MainActivity.Sumori(b: Book) {
+    val p = b.p
+    val words = remember(p.language) { Words(this, p.language) }
+    val dark =
+        when (p.theme) {
+            "dark" -> true
+            "light" -> false
+            else -> isSystemInDarkTheme()
+        }
+    var today by remember { mutableStateOf(LocalDate.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60000)
+            today = LocalDate.now()
+        }
+    }
+    val ui = remember(dark, words, today) { Ui(this, b, words, dark, today) }
+    val protect = p.secure || p.lock || b.decoded.isNotEmpty() || b.page.key == "data"
+    DisposableEffect(dark, protect) {
+        val style = if (dark) SystemBarStyle.dark(0) else SystemBarStyle.light(0, 0)
+        enableEdgeToEdge(style, style)
+        val secure = WindowManager.LayoutParams.FLAG_SECURE
+        if (protect) window.addFlags(secure) else window.clearFlags(secure)
+        onDispose {}
+    }
+    LaunchedEffect(b.notice) {
+        if (b.notice != "") {
+            Toast.makeText(this@Sumori, words(b.notice), Toast.LENGTH_SHORT).show()
+            b.notice = ""
+        }
+    }
+    LaunchedEffect(b.loaded, b.session, b.unlocked, b.data.ready) {
+        if (
+            b.unlocked &&
+                b.loaded &&
+                b.data.ready &&
+                b.pendingAction.isNotEmpty() &&
+                b.stack.isEmpty()
+        ) {
+            when (val k = b.pendingAction) {
+                "today" -> b.root()
+                "quick",
+                "write",
+                "alerts" -> b.go(k)
+                "entry" -> if (p.mode != "notebook") b.go(k, seed = b.entry()) else b.go("write")
+            }
+            b.pendingAction = ""
+        }
+    }
+    val den = LocalDensity.current
+    val focus = LocalFocusManager.current
+    val scheme =
+        if (dark)
+            darkColorScheme(
+                primary = ui.link,
+                surface = ui.card,
+                background = ui.bg,
+                onSurface = ui.fg,
+            )
+        else
+            lightColorScheme(
+                primary = ui.accent,
+                surface = ui.card,
+                background = ui.bg,
+                onSurface = ink,
+            )
+    CompositionLocalProvider(
+        LocalDensity provides Density(den.density, den.fontScale * p.scale),
+        LocalLayoutDirection provides
+            if (p.language == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr,
+    ) {
+        MaterialTheme(colorScheme = scheme) {
+            Box(
+                Modifier.fillMaxSize()
+                    .background(ui.bg)
+                    .safeDrawingPadding()
+                    .imePadding()
+                    .pointerInput(Unit) { detectTapGestures(onTap = { focus.clearFocus() }) },
+                contentAlignment = Alignment.Center,
+            ) {
+                with(ui) {
+                    when {
+                        b.error ->
+                            Panel {
+                                Tx(t("storageError"))
+                                Action("retry") { b.load() }
+                            }
+                        !b.loaded -> CircularProgressIndicator()
+                        !b.unlocked ->
+                            Panel {
+                                Art(3, Modifier.fillMaxWidth().aspectRatio(2f).clip(corners))
+                                Action("unlock", "lock") { verify(t) { b.unlocked = true } }
+                            }
+                        !b.data.ready ->
+                            Box(Modifier.widthIn(max = 620.dp).padding(horizontal = 20.dp)) {
+                                Welcome()
+                            }
+                        else -> Shell()
+                    }
+                    if (b.context.writeError)
+                        Confirm("error", "retry", { b.context.writeError = false }) { b.commit(d) }
+                    if (b.busy) {
+                        BackHandler {}
+                        Box(
+                            Modifier.fillMaxSize().background(bg.copy(.72f)).clickable {},
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CircularProgressIndicator()
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun Ui.Welcome() {
+    PageColumn {
+        Brand()
+        Art(if (dark) 3 else 0, Modifier.fillMaxWidth().aspectRatio(2.15f).clip(corners))
+        Tx(t("hello"), 26, true)
+        Tx(t("intro"), 15, c = sub)
+        Pick(
+            "language",
+            p.language,
+            languageNames.keys.toList(),
+            "languages",
+            { languageNames[it].orEmpty() },
+        ) {
+            b.pref(p.copy(language = it))
+        }
+        Pick("mode", p.mode, listOf("full", "simple", "notebook"), "layoutdashboard") {
+            b.pref(p.copy(mode = it))
+        }
+        if (p.mode != "notebook") CurrencyField(p.base, "base") { b.pref(p.copy(base = it)) }
+        Action("start", "arrowright") { b.begin(t("cash")) }
+    }
+}
+
+@Composable
+fun Ui.Brand() {
+    Line(gap = 5) {
+        Image(painterResource(R.drawable.swallow), null, Modifier.size(39.dp))
+        Big("Sumori", 27, fg, Modifier.weight(1f, false))
+    }
+}
+
+@Composable
+fun Ui.Shell() {
+    val page = b.page
+    val focus = LocalFocusManager.current
+    val state = rememberSaveableStateHolder()
+    val depth = b.stack.size
+    var prevDepth by remember { mutableIntStateOf(0) }
+    val reverse = depth < prevDepth
+    LaunchedEffect(page) {
+        focus.clearFocus()
+        prevDepth = depth
+    }
+    BackHandler(enabled = depth > 0 || b.tab != "today") { b.back() }
+    val root = depth == 0
+    Column(Modifier.widthIn(max = 850.dp).fillMaxSize()) {
+        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp)) {
+            AnimatedContent(
+                targetState = page,
+                transitionSpec = {
+                    val ms = if (p.animate) 230 else 0
+                    val direction = if (reverse) -1 else 1
+                    (fadeIn(tween(ms)) +
+                        slideInHorizontally(tween(ms)) { it * direction / 9 }) togetherWith
+                        (fadeOut(tween(ms / 2)) +
+                            slideOutHorizontally(tween(ms)) { -it * direction / 15 })
+                },
+                label = "screen",
+            ) { target ->
+                val key = target.key + "_" + target.ref + "_" + target.visit
+                DisposableEffect(key) {
+                    onDispose {
+                        if (target.visit.isNotBlank() && target !in b.stack) state.removeState(key)
+                    }
+                }
+                state.SaveableStateProvider(key) {
+                    when (target.key) {
+                        "today" -> Today()
+                        "notes" -> Notes()
+                        "money" -> Money()
+                        "stats" -> Stats()
+                        "search",
+                        "history" -> History(target)
+                        "add" -> Add()
+                        "quick" -> Quick()
+                        "write" -> Write(target)
+                        "read" -> Read(target.ref)
+                        "entry" -> EntryEditor(target)
+                        "account",
+                        "budget",
+                        "goal",
+                        "bill" -> PlanEditor(target)
+                        "accounts",
+                        "budgets",
+                        "goals",
+                        "payments",
+                        "alerts",
+                        "calendar",
+                        "owed",
+                        "byCurrency" -> Collection(target.key)
+                        "exchange" -> Rates()
+                        "settings",
+                        "appearance",
+                        "dashboard",
+                        "private",
+                        "notifications",
+                        "categories",
+                        "about" -> Settings(target.key)
+                        "data" -> DataScreen()
+                    }
+                }
+            }
+        }
+        AnimatedVisibility(
+            root,
+            enter = expandVertically(tween(if (p.animate) 190 else 0)),
+            exit = shrinkVertically(tween(if (p.animate) 150 else 0)),
+        ) {
+            Dock()
+        }
+    }
+}
+
+@Composable
+fun Ui.Dock() {
+    val entries =
+        if (p.mode == "notebook") listOf("today", "notes", "+", "search", "settings")
+        else listOf("today", "notes", "+", "money", "stats")
+    val icons =
+        listOf(
+            "house",
+            "notebooktext",
+            "plus",
+            if (p.mode == "notebook") "search" else "wallet",
+            if (p.mode == "notebook") "settings" else "chartnoaxescombined",
+        )
+    Row(
+        Modifier.fillMaxWidth().background(card).padding(vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        entries.forEachIndexed { index, item ->
+            val active = item == b.tab
+            if (index == 2)
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    val shape = RoundedCornerShape(21.dp)
+                    Box(
+                        press(
+                            Modifier.size(56.dp)
+                                .shadow(9.dp, shape, ambientColor = blue, spotColor = accent)
+                                .clip(shape)
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(blend(accent, Color.White, .14f), accent)
+                                    )
+                                )
+                        ) {
+                            go("add")
+                        },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Glyph("plus", Color.White, 29, t("add"))
+                    }
+                }
+            else
+                Column(
+                    press(Modifier.weight(1f).heightIn(min = 58.dp).clip(mid)) {
+                        if (item in listOf("search", "settings")) go(item) else b.root(item)
+                    },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Box(
+                        Modifier.clip(CircleShape)
+                            .background(if (active) link.copy(.1f) else Color.Transparent)
+                            .padding(10.dp, 4.dp)
+                    ) {
+                        Glyph(icons[index], if (active) link else sub, 21)
+                    }
+                    androidx.compose.foundation.text.BasicText(
+                        t(item),
+                        style =
+                            androidx.compose.ui.text.TextStyle(
+                                fontFamily = Manrope,
+                                color = if (active) link else sub,
+                                fontSize = 11.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                                textAlign = TextAlign.Center,
+                            ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        autoSize =
+                            androidx.compose.foundation.text.TextAutoSize.StepBased(
+                                8.sp,
+                                11.sp,
+                                .5.sp,
+                            ),
+                    )
+                }
+        }
     }
 }
