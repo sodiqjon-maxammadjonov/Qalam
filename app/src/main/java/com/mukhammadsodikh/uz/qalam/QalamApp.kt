@@ -1,6 +1,5 @@
 package com.mukhammadsodikh.uz.qalam
 
-import android.content.Intent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState

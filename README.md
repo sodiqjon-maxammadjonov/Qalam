@@ -25,7 +25,7 @@ Kotlin · Jetpack Compose · Android 8.0+ · Данные на устройст�
 
 ## Сборка
 
-Откройте в Android Studio папку с `settings.gradle.kts` и `gradlew`. Установите Android SDK Platform 36, выберите Gradle JDK 17 и дождитесь синхронизации. Первая сборка загружает зависимости из Google Maven и Maven Central. Для обычного запуска в **Build Variants** выберите `debug` и нажмите **Run**.
+Откройте в Android Studio папку с `settings.gradle.kts` и `gradlew`. Используйте Android Studio Rabbit 2 с последними исправлениями или совместимую новую версию. Установите Android SDK Platform 37.2 и Build Tools 36.0.0, выберите Gradle JDK 17 и дождитесь синхронизации. Первая сборка загружает зависимости из Google Maven и Maven Central. Для обычного запуска в **Build Variants** выберите `debug` и нажмите **Run**.
 
 Пакет Kotlin, `namespace` и `applicationId` совпадают во всех сборках — `com.mukhammadsodikh.uz.qalam`. Для Google Play выберите `release` и подпишите бандл действующим ключом загрузки. [Порядок обновления и подписи](docs/UPDATE.md).
 
@@ -39,7 +39,24 @@ Kotlin · Jetpack Compose · Android 8.0+ · Данные на устройст�
 .\gradlew.bat :app:compileReleaseKotlin
 ```
 
-В macOS и Linux используйте `./gradlew`. В проект включены Gradle Wrapper 8.13 с контрольной суммой дистрибутива, Android Gradle Plugin 8.11.1 и Kotlin 2.2.21. Параметры SDK — `minSdk 26`, `compileSdk 36` и `targetSdk 36`. Репозиторий не требует ключа API или учётной записи пользователя.
+В macOS и Linux используйте `./gradlew`. Репозиторий не требует ключа API или учётной записи пользователя.
+
+### Инструменты сборки · декабрь 2026
+
+| Компонент | Версия |
+| --- | --- |
+| Gradle Wrapper | 9.9.4 с проверкой SHA-256 дистрибутива |
+| Android Gradle Plugin | 9.5.3 · встроенная поддержка Kotlin |
+| Kotlin, Compose Compiler и плагин сериализации | 2.5.0 |
+| Compose BOM | 2026.12.00 |
+| Android SDK | min 26 · compile 37.2 · target 37 |
+| JVM | 17 |
+
+Версии библиотек и плагины собраны в [gradle/libs.versions.toml](gradle/libs.versions.toml). Gradle автоматически создаёт типизированные обращения `libs.*`. Версии библиотек Compose согласует BOM. Плагин Compose Compiler следует версии Kotlin. AGP 9 включает поддержку Kotlin в Android-модуле, поэтому отдельный плагин `org.jetbrains.kotlin.android` здесь не применяется.
+
+В файле [BalanceCover.kt](app/src/main/java/com/mukhammadsodikh/uz/qalam/BalanceCover.kt) выберите **Split** или **Design**. Три превью показывают обложку в обычной теме, с увеличенным шрифтом на узком экране и в тёмной теме. Данные в превью условные.
+
+Официальные материалы — [каталоги версий](https://developer.android.com/build/migrate-to-catalogs), [встроенный Kotlin](https://developer.android.com/build/migrate-to-built-in-kotlin), [AGP 9.5](https://developer.android.com/build/releases/agp-9-5-0-release-notes), [Compose BOM](https://developer.android.com/develop/ui/compose/bom) и [рекомендации по производительности](https://developer.android.com/develop/ui/compose/performance/bestpractices).
 
 ## Как пользоваться
 
@@ -113,13 +130,13 @@ Kotlin · Jetpack Compose · Android 8.0+ · Данные на устройст�
 
 ## Исходный код
 
-В проекте один Android-модуль `app`. Экранные функции Compose получают состояние из `Book`. Финансовая модель использует `BigDecimal` и календарные даты `java.time`. Изменения хранятся в памяти и передаются последовательному фоновому обработчику записи.
+В проекте один Android-модуль `app`. Модель `Book` публикует данные через неизменяемый интерфейс `StateFlow<Ledger>`. Корневой экран подписывается через `collectAsStateWithLifecycle()`. Обновление даты приостанавливается в фоне и возобновляется при возвращении на экран. Финансовая модель использует `BigDecimal` и календарные даты `java.time`. Изменения хранятся в памяти и передаются последовательному фоновому обработчику записи.
 
 | Файлы | Задача |
 | --- | --- |
 | `Ledger.kt`, `Store.kt` | Расчёты, состояние экрана, локальное хранение данных |
 | `MainActivity.kt`, `Design.kt`, `Icons.kt` | Навигация, системная аутентификация, тема, компоненты и иллюстрации |
-| `Overview.kt`, `Notes.kt` | Главный экран, поиск, быстрый ввод, заметки и вложения |
+| `Overview.kt`, `BalanceCover.kt`, `Notes.kt` | Главный экран, поиск, быстрый ввод, заметки и вложения |
 | `Transactions.kt`, `Finance.kt`, `Insights.kt` | Операции, счета, бюджеты, календарь и статистика |
 | `Settings.kt`, `Alerts.kt` | Звуки, каналы, напоминания и виджет |
 | `Backup.kt`, `Documents.kt` | Резервные копии, CSV, XLSX, PDF и PNG |

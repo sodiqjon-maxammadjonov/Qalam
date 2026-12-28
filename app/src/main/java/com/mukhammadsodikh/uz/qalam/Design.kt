@@ -69,9 +69,15 @@ class Words(private val c: Context, lang: String) {
     operator fun invoke(key: String) = map.optString(key, key)
 }
 
-class Ui(val a: MainActivity, val b: Book, val t: Words, val dark: Boolean, val today: LocalDate) {
-    val d
-        get() = b.data
+class Ui(
+    val a: MainActivity,
+    val b: Book,
+    val t: Words,
+    val dark: Boolean,
+    val today: LocalDate,
+    ledger: State<Ledger>,
+) {
+    val d by ledger
 
     val p
         get() = d.prefs
@@ -453,7 +459,6 @@ fun Ui.Field(
     m: Modifier = Modifier,
     decimal: Boolean = false,
     lines: Int = 1,
-    secret: Boolean = false,
     change: (String) -> Unit,
 ) {
     OutlinedTextField(
@@ -467,16 +472,13 @@ fun Ui.Field(
             KeyboardOptions(
                 keyboardType =
                     when {
-                        secret -> KeyboardType.Password
                         decimal -> KeyboardType.Decimal
                         else -> KeyboardType.Text
                     },
                 capitalization =
-                    if (decimal || secret) KeyboardCapitalization.None
+                    if (decimal) KeyboardCapitalization.None
                     else KeyboardCapitalization.Sentences,
             ),
-        visualTransformation =
-            if (secret) PasswordVisualTransformation() else VisualTransformation.None,
         shape = mid,
         textStyle =
             TextStyle(fontFamily = Manrope, fontSize = 16.sp, lineHeight = 23.sp, color = fg),

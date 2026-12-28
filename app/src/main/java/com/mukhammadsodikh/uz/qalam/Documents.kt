@@ -13,6 +13,8 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -190,7 +192,8 @@ fun Ui.rememberExport(password: String = ""): (String, Note?) -> Unit {
 
 @Composable
 fun Ui.DataScreen() {
-    var password by remember { mutableStateOf("") }
+    val passwordState = remember { TextFieldState() }
+    val password = passwordState.text.toString()
     var mode by remember { mutableStateOf("SUMORI") }
     var pending by remember { mutableStateOf<Ledger?>(null) }
     val export = rememberExport(password)
@@ -240,7 +243,13 @@ fun Ui.DataScreen() {
         Section("backup")
         Panel {
             Tx(t("fileHint"), 14, c = sub)
-            Field(password, "password", secret = true) { password = it }
+            OutlinedSecureTextField(
+                state = passwordState,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Tx(t("password"), 13, c = sub) },
+                shape = mid,
+                textObfuscationMode = TextObfuscationMode.Hidden,
+            )
             Tx(t("backupHint"), 13, c = sub)
             Action("backup", "lock", enabled = password.length >= 8) { export("SUMORI", null) }
         }

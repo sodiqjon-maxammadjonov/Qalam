@@ -90,76 +90,38 @@ fun Ui.EntryLine(e: Entry) {
 @Composable
 fun Ui.Hero(money: Boolean = false, notes: Boolean = false) {
     val simple = p.mode == "simple"
-    val totals = remember(d) { d.totals() }
-    val period = remember(d, today) { d.transactions(span("month", today)) }
-    val value =
-        if (simple) period.sumOf { (it.earning - it.cost) * (d.factor(it) ?: zero) }
-        else totals.entries.sumOf { it.value * (d.rate(it.key) ?: zero) }
-    val incomplete =
-        if (simple) period.any { d.factor(it) == null } else totals.keys.any { d.rate(it) == null }
-    val night = dark && !money
-    val text = if (night) Color.White else ink
-    val shape = RoundedCornerShape(27.dp)
-    Box(
-        press(Modifier.fillMaxWidth().heightIn(min = 181.dp).clip(shape)) {
-            if (notes) go("write") else if (simple) go("history") else go("accounts")
-        }
-    ) {
-        Art(if (money) 4 else if (night) 3 else 0, Modifier.matchParentSize())
-        if (locale.language == "ar" || p.contrast)
-            Box(
-                Modifier.matchParentSize()
-                    .background(if (night) ink.copy(.54f) else Color.White.copy(.65f))
-            )
-        Column(
-            Modifier.fillMaxWidth(if (notes) .68f else .65f)
-                .padding(start = 19.dp, top = 14.dp, bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            if (notes) {
-                Tx(date(today.millis(), "EEEE, d MMMM"), 14, true, text)
-                Tx("${d.notes.count { it.active }} · " + t("notes"), 25, true, text)
-            } else {
-                Line(gap = 1) {
-                    Tx(
-                        t(if (simple) "flow" else "balance"),
-                        14,
-                        true,
-                        text,
-                        Modifier.weight(1f, false),
-                    )
-                    Round(
-                        if (p.hide) "eyeoff" else "eye",
-                        if (p.hide) "show" else "hide",
-                        text,
-                        Color.Transparent,
-                    ) {
-                        b.pref(p.copy(hide = !p.hide))
-                    }
-                }
-                Big(fmt(value), 34, text)
+    val (value, incomplete) = remember(d, today, simple, notes) {
+        when {
+            notes -> zero to false
+            simple -> {
+                val period = d.transactions(span("month", today))
+                period.sumOf { (it.earning - it.cost) * (d.factor(it) ?: zero) } to
+                    period.any { d.factor(it) == null }
             }
-            Spacer(Modifier.height(4.dp))
-            Line(
-                Modifier.clip(CircleShape).background(Color.White.copy(.79f)).padding(12.dp, 8.dp),
-                5,
-            ) {
-                Tx(
-                    when {
-                        notes -> t("newNote")
-                        simple -> month().substringBeforeLast(" ")
-                        else -> t("accounts") + " · " + d.accounts.size
-                    },
-                    13,
-                    true,
-                    ink,
-                    Modifier.weight(1f, false),
-                    lines = 2,
-                )
-                Glyph("chevronright", ink, 14)
+            else -> {
+                val balances = d.totals()
+                balances.entries.sumOf { it.value * (d.rate(it.key) ?: zero) } to
+                    balances.keys.any { d.rate(it) == null }
             }
         }
     }
+    BalanceCover(
+        label = if (notes) date(today.millis(), "EEEE, d MMMM") else t(if (simple) "flow" else "balance"),
+        value = if (notes) "${d.notes.count { it.active }} · " + t("notes") else fmt(value),
+        action = when {
+            notes -> t("newNote")
+            simple -> month().substringBeforeLast(" ")
+            else -> t("accounts") + " · " + d.accounts.size
+        },
+        cover = when { money -> 4; dark -> 3; else -> 0 },
+        modifier = press(Modifier.clip(RoundedCornerShape(27.dp))) {
+            if (notes) go("write") else if (simple) go("history") else go("accounts")
+        },
+        contrast = p.contrast,
+        hidden = p.hide,
+        toggleDescription = t(if (p.hide) "show" else "hide"),
+        onToggle = if (notes) null else ({ b.pref(p.copy(hide = !p.hide)) }),
+    )
     if (!notes && incomplete) Missing()
 }
 

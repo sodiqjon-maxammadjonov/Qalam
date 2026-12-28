@@ -36,6 +36,10 @@ import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import java.time.*
 import kotlinx.coroutines.delay
 
@@ -116,7 +120,8 @@ class MainActivity : FragmentActivity() {
 
 @Composable
 fun MainActivity.Sumori(b: Book) {
-    val p = b.p
+    val ledger = b.ledger.collectAsStateWithLifecycle()
+    val p = ledger.value.prefs
     val words = remember(p.language) { Words(this, p.language) }
     val dark =
         when (p.theme) {
@@ -125,13 +130,18 @@ fun MainActivity.Sumori(b: Book) {
             else -> isSystemInDarkTheme()
         }
     var today by remember { mutableStateOf(LocalDate.now()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(60000)
-            today = LocalDate.now()
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                val now = ZonedDateTime.now()
+                today = now.toLocalDate()
+                val midnight = today.plusDays(1).atStartOfDay(now.zone)
+                delay(Duration.between(now, midnight).toMillis().coerceAtLeast(1L))
+            }
         }
     }
-    val ui = remember(dark, words, today) { Ui(this, b, words, dark, today) }
+    val ui = remember(dark, words, today, ledger) { Ui(this, b, words, dark, today, ledger) }
     val protect = p.secure || p.lock || b.decoded.isNotEmpty() || b.page.key == "data"
     DisposableEffect(dark, protect) {
         val style = if (dark) SystemBarStyle.dark(0) else SystemBarStyle.light(0, 0)
@@ -146,11 +156,11 @@ fun MainActivity.Sumori(b: Book) {
             b.notice = ""
         }
     }
-    LaunchedEffect(b.loaded, b.session, b.unlocked, b.data.ready) {
+    LaunchedEffect(b.loaded, b.session, b.unlocked, ledger.value.ready) {
         if (
             b.unlocked &&
                 b.loaded &&
-                b.data.ready &&
+                ledger.value.ready &&
                 b.pendingAction.isNotEmpty() &&
                 b.stack.isEmpty()
         ) {
@@ -208,7 +218,7 @@ fun MainActivity.Sumori(b: Book) {
                                 Art(3, Modifier.fillMaxWidth().aspectRatio(2f).clip(corners))
                                 Action("unlock", "lock") { verify(t) { b.unlocked = true } }
                             }
-                        !b.data.ready ->
+                        !ledger.value.ready ->
                             Box(Modifier.widthIn(max = 620.dp).padding(horizontal = 20.dp)) {
                                 Welcome()
                             }

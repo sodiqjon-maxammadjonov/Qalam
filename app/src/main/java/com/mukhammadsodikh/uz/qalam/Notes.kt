@@ -281,7 +281,7 @@ fun Ui.Notes() {
                     }
                 }
             if (lead != null) item { Paper(lead, true) }
-            items(chunks) { chunk ->
+            items(chunks, key = { "row-" + it.first().id }, contentType = { "notes" }) { chunk ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                     chunk.forEach { n -> Box(Modifier.weight(1f)) { Paper(n, false) } }
                     repeat(count - chunk.size) { Spacer(Modifier.weight(1f)) }

@@ -12,6 +12,8 @@ import java.net.URL
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.Json
 import org.json.JSONObject
 
@@ -62,13 +64,21 @@ class SumoriApp : Application() {
     val store by lazy { Store(this) }
     var writeError by mutableStateOf(false)
 
+    fun scheduleSafely(data: Ledger) {
+        try {
+            schedule(this, data)
+        } catch (e: RuntimeException) {
+            android.util.Log.w("Sumori", "Unable to schedule reminders", e)
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         io.launch {
             for (data in writes) {
                 val ok = runCatching { store.save(data) }.isSuccess
                 withContext(Dispatchers.Main) { writeError = !ok }
-                if (ok) runCatching { schedule(this@SumoriApp, data) }
+                if (ok) scheduleSafely(data)
             }
         }
     }
@@ -83,8 +93,10 @@ data class Page(
 
 class Book(app: Application) : AndroidViewModel(app) {
     val context = app as SumoriApp
-    var data by mutableStateOf(Ledger())
-        private set
+    private val mutableLedger = MutableStateFlow(Ledger())
+    val ledger = mutableLedger.asStateFlow()
+    val data: Ledger
+        get() = ledger.value
 
     var loaded by mutableStateOf(false)
     var error by mutableStateOf(false)
@@ -121,11 +133,11 @@ class Book(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 .onSuccess {
-                    data = it
+                    mutableLedger.value = it
                     unlocked = !it.prefs.lock
                     loaded = true
                     context.io.launch {
-                        runCatching { schedule(context, it) }
+                        context.scheduleSafely(it)
                         coverArt(context, R.drawable.journal)
                         coverArt(context, R.drawable.paper)
                     }
@@ -135,7 +147,7 @@ class Book(app: Application) : AndroidViewModel(app) {
     }
 
     fun commit(value: Ledger) {
-        data = value
+        mutableLedger.value = value
         context.writes.trySend(value)
     }
 
