@@ -27,6 +27,7 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.res.*
 import androidx.compose.ui.text.*
@@ -35,6 +36,7 @@ import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
 import androidx.core.content.ContextCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -42,16 +44,34 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import java.time.*
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class MainActivity : FragmentActivity() {
     val book by viewModels<Book>()
     private var auth = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) open(intent)
-        setContent { Sumori(book) }
+        val cold = !book.context.launched && savedInstanceState == null
+        book.context.launched = true
+        val launch =
+            if (cold && android.animation.ValueAnimator.areAnimatorsEnabled()) SplashHandoff()
+            else null
+        if (launch != null) splash.setOnExitAnimationListener { launch.attach(it) }
+        setContent {
+            Box {
+                if (book.loaded || book.error || launch == null) Sumori(book)
+                if (launch != null) Flight(book, launch)
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (book.loaded) book.context.io.launch { book.context.refreshAlerts() }
     }
 
     private fun open(intent: Intent) {
@@ -279,25 +299,39 @@ fun Ui.Shell() {
     val focus = LocalFocusManager.current
     val state = rememberSaveableStateHolder()
     val depth = b.stack.size
-    var prevDepth by remember { mutableIntStateOf(0) }
-    val reverse = depth < prevDepth
-    LaunchedEffect(page) {
-        focus.clearFocus()
-        prevDepth = depth
-    }
+    LaunchedEffect(page) { focus.clearFocus() }
+    val density = LocalDensity.current
+    var dockHeight by remember(density) { mutableStateOf(72.dp) }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     BackHandler(enabled = depth > 0 || b.tab != "today") { b.back() }
     val root = depth == 0
-    Column(Modifier.widthIn(max = 850.dp).fillMaxSize()) {
-        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp)) {
+    Box(Modifier.widthIn(max = 850.dp).fillMaxSize()) {
+        Box(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
             AnimatedContent(
                 targetState = page,
                 transitionSpec = {
-                    val ms = if (p.animate) 230 else 0
-                    val direction = if (reverse) -1 else 1
-                    (fadeIn(tween(ms)) +
-                        slideInHorizontally(tween(ms)) { it * direction / 9 }) togetherWith
-                        (fadeOut(tween(ms / 2)) +
-                            slideOutHorizontally(tween(ms)) { -it * direction / 15 })
+                    val back = initialState.visit.isNotBlank() && initialState !in b.stack
+                    val tabs = initialState.visit.isBlank() && targetState.visit.isBlank()
+                    val ms =
+                        when {
+                            !p.animate -> 0
+                            tabs -> 240
+                            back -> 290
+                            else -> 345
+                        }
+                    val direction = if (back xor rtl) -1 else 1
+                    val curve = CubicBezierEasing(.2f, 0f, .16f, 1f)
+                    val enter =
+                        fadeIn(tween(ms * 4 / 5, easing = LinearOutSlowInEasing)) +
+                            slideInHorizontally(tween(ms, easing = curve)) { width ->
+                                if (tabs) 0 else width * direction / (if (back) 14 else 8)
+                            }
+                    val exit =
+                        fadeOut(tween(ms * 2 / 3, easing = FastOutLinearInEasing)) +
+                            slideOutHorizontally(tween(ms, easing = curve)) { width ->
+                                if (tabs) 0 else -width * direction / (if (back) 8 else 16)
+                            }
+                    (enter togetherWith exit).using(null)
                 },
                 label = "screen",
             ) { target ->
@@ -307,50 +341,63 @@ fun Ui.Shell() {
                         if (target.visit.isNotBlank() && target !in b.stack) state.removeState(key)
                     }
                 }
-                state.SaveableStateProvider(key) {
-                    when (target.key) {
-                        "today" -> Today()
-                        "notes" -> Notes()
-                        "money" -> Money()
-                        "stats" -> Stats()
-                        "search",
-                        "history" -> History(target)
-                        "add" -> Add()
-                        "quick" -> Quick()
-                        "write" -> Write(target)
-                        "read" -> Read(target.ref)
-                        "entry" -> EntryEditor(target)
-                        "account",
-                        "budget",
-                        "goal",
-                        "bill" -> PlanEditor(target)
-                        "accounts",
-                        "budgets",
-                        "goals",
-                        "payments",
-                        "alerts",
-                        "calendar",
-                        "owed",
-                        "byCurrency" -> Collection(target.key)
-                        "exchange" -> Rates()
-                        "settings",
-                        "appearance",
-                        "dashboard",
-                        "private",
-                        "notifications",
-                        "categories",
-                        "about" -> Settings(target.key)
-                        "data" -> DataScreen()
+                // Keep both pages at their final height throughout the transition.
+                Box(
+                    Modifier.fillMaxSize()
+                        .padding(bottom = if (target.visit.isBlank()) dockHeight else 0.dp)
+                ) {
+                    state.SaveableStateProvider(key) {
+                        when (target.key) {
+                            "today" -> Today()
+                            "notes" -> Notes()
+                            "money" -> Money()
+                            "stats" -> Stats()
+                            "search",
+                            "history" -> History(target)
+                            "add" -> Add()
+                            "quick" -> Quick()
+                            "write" -> Write(target)
+                            "read" -> Read(target.ref)
+                            "entry" -> EntryEditor(target)
+                            "account",
+                            "budget",
+                            "goal",
+                            "bill" -> PlanEditor(target)
+                            "accounts",
+                            "budgets",
+                            "goals",
+                            "payments",
+                            "alerts",
+                            "calendar",
+                            "owed",
+                            "byCurrency" -> Collection(target.key)
+                            "exchange" -> Rates()
+                            "settings",
+                            "appearance",
+                            "dashboard",
+                            "private",
+                            "notifications",
+                            "policy",
+                            "categories",
+                            "about" -> Settings(target.key)
+                            "data" -> DataScreen()
+                        }
                     }
                 }
             }
         }
+        val dockMs = if (p.animate) 275 else 0
         AnimatedVisibility(
             root,
-            enter = expandVertically(tween(if (p.animate) 190 else 0)),
-            exit = shrinkVertically(tween(if (p.animate) 150 else 0)),
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter =
+                slideInVertically(tween(dockMs, easing = LinearOutSlowInEasing)) { it } +
+                    fadeIn(tween(dockMs)),
+            exit = slideOutVertically(tween(dockMs * 2 / 3)) { it } + fadeOut(tween(dockMs * 2 / 3)),
         ) {
-            Dock()
+            Box(Modifier.onSizeChanged { dockHeight = with(density) { it.height.toDp() } }) {
+                Dock()
+            }
         }
     }
 }

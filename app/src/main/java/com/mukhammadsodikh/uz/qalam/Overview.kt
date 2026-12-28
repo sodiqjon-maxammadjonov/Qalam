@@ -90,33 +90,43 @@ fun Ui.EntryLine(e: Entry) {
 @Composable
 fun Ui.Hero(money: Boolean = false, notes: Boolean = false) {
     val simple = p.mode == "simple"
-    val (value, incomplete) = remember(d, today, simple, notes) {
-        when {
-            notes -> zero to false
-            simple -> {
-                val period = d.transactions(span("month", today))
-                period.sumOf { (it.earning - it.cost) * (d.factor(it) ?: zero) } to
-                    period.any { d.factor(it) == null }
-            }
-            else -> {
-                val balances = d.totals()
-                balances.entries.sumOf { it.value * (d.rate(it.key) ?: zero) } to
-                    balances.keys.any { d.rate(it) == null }
+    val (value, incomplete) =
+        remember(d, today, simple, notes) {
+            when {
+                notes -> zero to false
+                simple -> {
+                    val period = d.transactions(span("month", today))
+                    period.sumOf { (it.earning - it.cost) * (d.factor(it) ?: zero) } to
+                        period.any { d.factor(it) == null }
+                }
+                else -> {
+                    val balances = d.totals()
+                    balances.entries.sumOf { it.value * (d.rate(it.key) ?: zero) } to
+                        balances.keys.any { d.rate(it) == null }
+                }
             }
         }
-    }
     BalanceCover(
-        label = if (notes) date(today.millis(), "EEEE, d MMMM") else t(if (simple) "flow" else "balance"),
+        label =
+            if (notes) date(today.millis(), "EEEE, d MMMM")
+            else t(if (simple) "flow" else "balance"),
         value = if (notes) "${d.notes.count { it.active }} · " + t("notes") else fmt(value),
-        action = when {
-            notes -> t("newNote")
-            simple -> month().substringBeforeLast(" ")
-            else -> t("accounts") + " · " + d.accounts.size
-        },
-        cover = when { money -> 4; dark -> 3; else -> 0 },
-        modifier = press(Modifier.clip(RoundedCornerShape(27.dp))) {
-            if (notes) go("write") else if (simple) go("history") else go("accounts")
-        },
+        action =
+            when {
+                notes -> t("newNote")
+                simple -> month().substringBeforeLast(" ")
+                else -> t("accounts") + " · " + d.accounts.size
+            },
+        cover =
+            when {
+                money -> 4
+                dark -> 3
+                else -> 0
+            },
+        modifier =
+            press(Modifier.clip(RoundedCornerShape(27.dp))) {
+                if (notes) go("write") else if (simple) go("history") else go("accounts")
+            },
         contrast = p.contrast,
         hidden = p.hide,
         toggleDescription = t(if (p.hide) "show" else "hide"),

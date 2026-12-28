@@ -280,13 +280,18 @@ fun Ui.Donut(list: List<BigDecimal>, m: Modifier) {
             tween(if (p.animate) 580 else 0),
             label = "donut",
         )
-    val sum = list.sumOf { it }
+    val angles =
+        remember(list) {
+            val sum = list.sumOf { it }
+            FloatArray(list.size) { ratio(list[it], sum) * 360f }
+        }
     Box(m, contentAlignment = Alignment.Center) {
         Canvas(Modifier.matchParentSize()) {
             val width = size.minDimension * .115f
             var angle = -105f
-            list.forEachIndexed { i, v ->
-                val sweep = ratio(v, sum) * 360f * f
+            val stroke = Stroke(width)
+            angles.forEachIndexed { i, angleSize ->
+                val sweep = angleSize * f
                 drawArc(
                     palette[i % 6],
                     angle,
@@ -294,7 +299,7 @@ fun Ui.Donut(list: List<BigDecimal>, m: Modifier) {
                     false,
                     Offset(width / 2, width / 2),
                     Size(size.width - width, size.height - width),
-                    style = Stroke(width),
+                    style = stroke,
                 )
                 angle += sweep
             }

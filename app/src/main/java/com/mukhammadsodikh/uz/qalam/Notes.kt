@@ -376,8 +376,14 @@ fun Ui.Write(page: Page) {
             )
     }
     var n by editState(page, "note", initial)
+    val gallery =
+        rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+            b.handoff = false
+            if (uri != null)
+                b.work({ importFile(a, uri) }, "attachHint") { n = n.copy(files = n.files + it) }
+        }
     val media =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        rememberLauncherForActivityResult(DocumentPicker()) { uri ->
             b.handoff = false
             if (uri != null)
                 b.work({ importFile(a, uri) }, "attachHint") { n = n.copy(files = n.files + it) }
@@ -440,9 +446,21 @@ fun Ui.Write(page: Page) {
         }
         Action("addTask", "plus", secondary = true) { n = n.copy(tasks = n.tasks + Item()) }
         n.files.forEach { file -> AttachmentRow(file) { n = n.copy(files = n.files - file) } }
+        Action("gallery", "image", secondary = true) {
+            b.handoff = true
+            runCatching { gallery.launch(imageRequest()) }
+                .onFailure {
+                    b.handoff = false
+                    b.notice = "error"
+                }
+        }
         Action("attachment", "paperclip", secondary = true) {
             b.handoff = true
-            media.launch(arrayOf("*/*"))
+            runCatching { media.launch(arrayOf("application/*", "audio/*", "text/*", "video/*")) }
+                .onFailure {
+                    b.handoff = false
+                    b.notice = "error"
+                }
         }
         Tx(t("attachHint"), 12, c = sub)
         Field(n.folder, "folder") { n = n.copy(folder = it) }

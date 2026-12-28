@@ -46,8 +46,11 @@ internal fun BalanceCover(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    label, Modifier.weight(1f, fill = false),
-                    color = color, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                    label,
+                    Modifier.weight(1f, fill = false),
+                    color = color,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
                     fontFamily = Manrope,
                 )
                 if (onToggle != null) {
@@ -58,22 +61,30 @@ internal fun BalanceCover(
             }
             BasicText(
                 text = value,
-                style = TextStyle(color = color, fontFamily = Manrope, fontWeight = FontWeight.Bold),
+                style =
+                    TextStyle(color = color, fontFamily = Manrope, fontWeight = FontWeight.Bold),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                autoSize = TextAutoSize.StepBased(12.sp, if (onToggle == null) 25.sp else 34.sp, 1.sp),
+                autoSize =
+                    TextAutoSize.StepBased(12.sp, if (onToggle == null) 25.sp else 34.sp, 1.sp),
             )
             Spacer(Modifier.height(4.dp))
             Row(
-                Modifier.clip(CircleShape).background(Color.White.copy(alpha = .79f))
+                Modifier.clip(CircleShape)
+                    .background(Color.White.copy(alpha = .79f))
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    action, Modifier.weight(1f, fill = false),
-                    color = ink, fontFamily = Manrope, fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    action,
+                    Modifier.weight(1f, fill = false),
+                    color = ink,
+                    fontFamily = Manrope,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Glyph("chevronright", ink, 14)
             }

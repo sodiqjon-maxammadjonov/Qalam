@@ -23,6 +23,10 @@ dependencyResolutionManagement {
             }
         }
         mavenCentral()
+        exclusiveContent {
+            forRepository { maven("https://jitpack.io") }
+            filter { includeGroup("com.github.adaptech-cz.tesseract4android") }
+        }
     }
 }
 

@@ -41,7 +41,7 @@ class AppTest {
         compose.waitUntil(20000) { b.loaded }
         compose.runOnIdle {
             b.root()
-            b.commit(Ledger())
+            b.commit(Ledger(prefs = Prefs(language = "ru")))
         }
         compose.mainClock.advanceTimeBy(600)
         compose.waitForIdle()
@@ -85,6 +85,7 @@ class AppTest {
         val sample =
             Ledger(
                 ready = true,
+                prefs = Prefs(language = "ru"),
                 accounts = listOf(a, Account(name = "Наличные", opening = "350")),
                 notes =
                     listOf(
@@ -182,7 +183,9 @@ class AppTest {
     @Config(qualifiers = "w320dp-h568dp-hdpi")
     fun compactAndLargeType() {
         loaded()
-        compose.runOnIdle { b.commit(Ledger(ready = true, prefs = Prefs(scale = 1.3f))) }
+        compose.runOnIdle {
+            b.commit(Ledger(ready = true, prefs = Prefs(language = "ru", scale = 1.3f)))
+        }
         shot("compact")
         compose.onNodeWithText("Заметки").performClick()
         compose.onNodeWithText("Новая заметка").performScrollTo().assertExists()

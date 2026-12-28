@@ -7,13 +7,19 @@ activity = "1.13.1"
 lifecycle = "2.11.1"
 biometric = "1.4.0"
 serialization = "1.13.0"
-mlkit = "19.0.2"
+mlkit = "16.0.1"
+camera = "1.7.0"
+splash = "1.2.0"
+exif = "1.4.2"
+tesseract = "4.9.0"
+icons = "1.7.8"
+zxing = "3.5.3"
 junit = "4.13.2"
 json = "20261213"
 robolectric = "4.18.1"
-material-icon = "1.7.8"
 
 [libraries]
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 androidx-compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 androidx-compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
 androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
@@ -22,13 +28,20 @@ androidx-activity-compose = { module = "androidx.activity:activity-compose", ver
 androidx-compose-ui = { module = "androidx.compose.ui:ui" }
 androidx-compose-foundation = { module = "androidx.compose.foundation:foundation" }
 androidx-compose-material3 = { module = "androidx.compose.material3:material3" }
-androidx-material-icons-core = { module = "androidx.compose.material:material-icons-extended", version.ref = "material-icon"}
 androidx-compose-animation = { module = "androidx.compose.animation:animation" }
 androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
 androidx-biometric = { module = "androidx.biometric:biometric", version.ref = "biometric" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
-play-services-mlkit-text = { module = "com.google.android.gms:play-services-mlkit-text-recognition", version.ref = "mlkit" }
+mlkit-text = { module = "com.google.mlkit:text-recognition", version.ref = "mlkit" }
+tess-android = { module = "com.github.adaptech-cz.tesseract4android:tesseract4android", version.ref = "tesseract" }
+androidx-camera-core = { module = "androidx.camera:camera-core", version.ref = "camera" }
+androidx-camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camera" }
+androidx-camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camera" }
+androidx-camera-view = { module = "androidx.camera:camera-view", version.ref = "camera" }
+androidx-core-splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "splash" }
+androidx-exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "exif" }
+androidx-material-icons = { module = "androidx.compose.material:material-icons-extended", version.ref = "icons" }
 junit = { module = "junit:junit", version.ref = "junit" }
 json = { module = "org.json:json", version.ref = "json" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }

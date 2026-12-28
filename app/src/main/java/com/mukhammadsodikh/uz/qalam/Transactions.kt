@@ -1,9 +1,5 @@
 package com.mukhammadsodikh.uz.qalam
 
-import android.content.Context
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -23,38 +19,8 @@ import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Dialog
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.math.RoundingMode
 import java.time.*
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
-import kotlinx.coroutines.suspendCancellableCoroutine
-
-suspend fun scanReceipt(context: Context, uri: Uri): String {
-    val image = InputImage.fromFilePath(context, uri)
-    val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-    return try {
-        suspendCancellableCoroutine { continuation ->
-            recognizer
-                .process(image)
-                .addOnSuccessListener { result -> continuation.resume(result.text) }
-                .addOnFailureListener { continuation.resumeWithException(it) }
-        }
-    } finally {
-        recognizer.close()
-    }
-}
-
-fun suggestedTotal(text: String): String {
-    val lines = text.lines()
-    val key = Regex("(?i)total|amount due|к оплате|итог|gesamt|suma|montant")
-    val price = Regex("""\d{1,9}[.,]\d{2}\b""")
-    fun numbers(list: List<String>) =
-        list.flatMap { price.findAll(it).map { m -> m.value.num() } }.maxOrNull()
-    return (numbers(lines.filter { key.containsMatchIn(it) }) ?: numbers(lines))?.plain().orEmpty()
-}
 
 fun Ui.accountName(id: String): String =
     d.account(id)?.let { it.name + " · " + it.currency } ?: t("noAccount")
@@ -137,34 +103,72 @@ fun Ui.EntryEditor(page: Page) {
     var count by remember { mutableStateOf("2") }
     var splitCat by editState(page, "part", e.part.num() > zero)
     var duplicate by remember { mutableStateOf(false) }
-    var scan by remember { mutableStateOf("") }
+    var manual by editState<String?>(page, "rate", null)
+    var scanner by editState(page, "scanner", page.ref == "scan")
+    var review by editState<ReceiptDraft?>(page, "receiptReview", null)
+    val draft = review
+    if (draft != null) {
+        ReceiptReview(
+            draft,
+            { review = null },
+            {
+                review = null
+                scanner = true
+            },
+        ) { changed ->
+            if (e.currency != changed.currency) manual = null
+            e =
+                e.copy(
+                    title = changed.title,
+                    amount = changed.total,
+                    currency = changed.currency,
+                    date = changed.date,
+                    receiptDiscount = changed.discount,
+                    account =
+                        e.account.takeIf { d.account(it)?.currency == changed.currency }.orEmpty(),
+                    receipt = changed.file,
+                    receiptItems = changed.rows,
+                    rate = if (changed.currency == e.currency) e.rate else "",
+                )
+            review = null
+        }
+        return
+    }
+    if (scanner) {
+        ReceiptCamera(
+            e.currency,
+            close = {
+                scanner = false
+                if (page.ref == "scan" && e == initial) b.back()
+            },
+        ) { file, parsed ->
+            review =
+                ReceiptDraft(
+                    file,
+                    parsed.rows,
+                    parsed.total.ifBlank { e.amount },
+                    e.title,
+                    parsed.currency.ifBlank { e.currency },
+                    parsed.text,
+                    parsed.printed,
+                    parsed.fiscal?.time ?: e.date,
+                    parsed.discount,
+                    parsed.fiscal?.total,
+                    parsed.warning,
+                    parsed.faint,
+                )
+            scanner = false
+        }
+        return
+    }
     val transfer = e.type == TRANSFER
     val fx = e.currency != p.base
-    var manual by editState<String?>(page, "rate", null)
     val rate =
         manual
             ?: if (e.base == p.base && e.rate != "") e.rate
             else d.rate(e.currency)?.plain().orEmpty()
     val dest = d.account(e.to)
     val same = dest?.currency == e.currency
-    val photo =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            b.handoff = false
-            if (uri != null)
-                b.work({
-                    val file = importFile(a, uri)
-                    file to runCatching { scanReceipt(a, uri) }.getOrNull()
-                }) { (file, text) ->
-                    scan = text.orEmpty()
-                    e = e.copy(receipt = file, amount = suggestedTotal(scan).ifBlank { e.amount })
-                    if (scan.isBlank()) b.notice = "error"
-                }
-        }
-    fun scan() {
-        b.handoff = true
-        photo.launch(arrayOf("image/*"))
-    }
-    LaunchedEffect(Unit) { if (page.ref == "scan") scan() }
     fun save(force: Boolean = false) {
         if (b.page != page) return
         val amount = e.amount.trim().replace(',', '.')
@@ -365,16 +369,36 @@ fun Ui.EntryEditor(page: Page) {
             }
         }
         Field(e.memo, "memo", lines = 2) { e = e.copy(memo = it) }
-        if (!transfer) Action("receipt", "scanline", secondary = true) { scan() }
-        e.receipt?.let {
-            AttachmentRow(it) {
-                e = e.copy(receipt = null)
-                scan = ""
+        if (!transfer) Action("receipt", "scanline", secondary = true) { scanner = true }
+        e.receipt?.let { receipt ->
+            Panel {
+                Cell(
+                    "list",
+                    t("reviewItems"),
+                    "${e.receiptItems.size} · ${e.amount} ${e.currency}",
+                    leaf,
+                ) {
+                    review =
+                        ReceiptDraft(
+                            receipt,
+                            e.receiptItems,
+                            e.amount,
+                            e.title,
+                            e.currency,
+                            date = e.date,
+                            discount = e.receiptDiscount,
+                        )
+                }
+                e.receiptItems.take(4).forEach { line ->
+                    Line {
+                        Tx(line.name, 14, m = Modifier.weight(1f))
+                        Tx(line.amount, 14, true)
+                    }
+                }
             }
-        }
-        if (scan.isNotEmpty()) {
-            Tx(t("checkScan"), 14, true, link)
-            Tx(scan.take(2200), 13, c = sub)
+            AttachmentRow(receipt) {
+                e = e.copy(receipt = null, receiptItems = emptyList(), receiptDiscount = "")
+            }
         }
     }
 }

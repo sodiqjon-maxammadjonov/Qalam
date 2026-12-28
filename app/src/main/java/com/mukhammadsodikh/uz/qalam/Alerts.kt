@@ -50,19 +50,83 @@ fun notificationChannel(c: Context, t: Words, key: String): String {
 
 private const val ALERT = "sumori.reminder"
 
+fun Context.hasExactAccess(): Boolean =
+    android.os.Build.VERSION.SDK_INT < 31 ||
+        getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+
+private data class Due(
+    val key: String,
+    val time: Long,
+    val privateTitle: String,
+    val title: String,
+)
+
+private fun deliver(c: Context, d: Ledger, at: Long) {
+    val nm = c.getSystemService(NotificationManager::class.java)
+    if (!nm.areNotificationsEnabled()) return
+    val p = d.prefs
+    val sent = c.getSharedPreferences("sent_alerts", Context.MODE_PRIVATE)
+    val items =
+        d.notes
+            .filter { it.active && it.reminder > 0 }
+            .map { Due("n-" + it.id, it.reminder, "reminder", if (it.locked) "" else it.title) } +
+            d.bills.map { Due("b-" + it.id, it.date, "payment", it.name) }
+    val current = items.mapTo(hashSetOf()) { it.key }
+    val edit = sent.edit()
+    sent.all.keys.filterNot { it in current }.forEach { edit.remove(it) }
+    val due =
+        items.filter {
+            quietEnd(it.time, p) in (at - 86400000L)..at && sent.getLong(it.key, 0L) != it.time
+        }
+    if (due.isNotEmpty()) {
+        val t = Words(c, p.language)
+        val channel = notificationChannel(c, t, p.tone)
+        if (nm.getNotificationChannel(channel)?.importance != NotificationManager.IMPORTANCE_NONE) {
+            for (item in due) {
+                val title = if (p.lock || item.title.isBlank()) t(item.privateTitle) else item.title
+                val notification =
+                    NotificationCompat.Builder(c, channel)
+                        .setSmallIcon(R.drawable.ic_bell)
+                        .setContentTitle("Sumori")
+                        .setContentText(title)
+                        .setAutoCancel(true)
+                        .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                        .setContentIntent(shortcut(c, "alerts", 40))
+                        .build()
+                try {
+                    nm.notify(item.key, 40, notification)
+                    edit.putLong(item.key, item.time)
+                } catch (_: SecurityException) {
+                    break
+                }
+            }
+        }
+    }
+    edit.commit()
+}
+
+@Synchronized
 fun schedule(c: Context, d: Ledger) {
     val alarm = c.getSystemService(AlarmManager::class.java)
-    val next = nextAlert(d, now())
-    val intent = Intent(c, AlarmReceiver::class.java).setAction(ALERT).putExtra("at", next ?: 0L)
+    val at = now()
+    val next = nextAlert(d, at)
     val pending =
         PendingIntent.getBroadcast(
             c,
             10,
-            intent,
+            Intent(c, AlarmReceiver::class.java).setAction(ALERT),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
     if (next == null) alarm.cancel(pending)
-    else alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pending)
+    else
+        try {
+            if (c.hasExactAccess())
+                alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pending)
+            else alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pending)
+        } catch (_: SecurityException) {
+            alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pending)
+        }
+    if (d.prefs.notify) deliver(c, d, at)
 }
 
 fun shortcut(c: Context, action: String, n: Int): PendingIntent =
@@ -81,45 +145,7 @@ class AlarmReceiver : BroadcastReceiver() {
         val app = c.applicationContext as SumoriApp
         app.io.launch {
             try {
-                val d = app.store.load()
-                val word = Words(c, d.prefs.language)
-                if (i.action == ALERT && d.prefs.notify) {
-                    val nm = c.getSystemService(NotificationManager::class.java)
-                    val channel = notificationChannel(c, word, d.prefs.tone)
-                    val time = i.getLongExtra("at", now())
-                    val items =
-                        d.notes
-                            .filter {
-                                it.active &&
-                                    it.reminder != 0L &&
-                                    quietEnd(it.reminder, d.prefs) in time..now()
-                            }
-                            .map {
-                                it.id to
-                                    if (it.locked || d.prefs.lock) word("reminder")
-                                    else it.title.ifBlank { word("note") }
-                            } +
-                            d.bills
-                                .filter { quietEnd(it.date, d.prefs) in time..now() }
-                                .map {
-                                    it.id to
-                                        if (d.prefs.lock) word("payment")
-                                        else word("morning") + " · " + it.name
-                                }
-                    for ((id, title) in items.take(12)) {
-                        val notification =
-                            NotificationCompat.Builder(c, channel)
-                                .setSmallIcon(R.drawable.ic_bell)
-                                .setContentTitle("Sumori")
-                                .setContentText(title)
-                                .setAutoCancel(true)
-                                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-                                .setContentIntent(shortcut(c, "alerts", 40))
-                                .build()
-                        if (nm.areNotificationsEnabled()) nm.notify(id.hashCode(), notification)
-                    }
-                }
-                schedule(c, d)
+                app.refreshAlerts()
             } finally {
                 token.finish()
             }

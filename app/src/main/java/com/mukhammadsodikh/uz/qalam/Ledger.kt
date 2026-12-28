@@ -58,6 +58,7 @@ val intervals = listOf("once", "dailyRepeat", "weekly", "monthly", "yearly")
 val languageNames =
     linkedMapOf(
         "ru" to "Русский",
+        "uz" to "O‘zbekcha",
         "en" to "English",
         "es" to "Español",
         "de" to "Deutsch",
@@ -102,7 +103,7 @@ val currencyCodes by lazy {
 
 @Serializable
 data class Prefs(
-    val language: String = "ru",
+    val language: String = "en",
     val theme: String = "system",
     val base: String = "EUR",
     val mode: String = "full",
@@ -203,6 +204,8 @@ data class Entry(
     val category2: String = "",
     val part: String = "",
     val receipt: Attachment? = null,
+    val receiptItems: List<ReceiptLine> = emptyList(),
+    val receiptDiscount: String = "",
 ) {
     val cost
         get() =
@@ -216,7 +219,8 @@ data class Entry(
         get() = if (type == INCOME) amount.num() else zero
 
     fun matches(q: String) =
-        listOf(title, memo, amount, currency, person).any { it.contains(q.trim(), true) }
+        receiptItems.any { it.name.contains(q.trim(), true) } ||
+            listOf(title, memo, amount, currency, person).any { it.contains(q.trim(), true) }
 
     fun fraction(cat: String = ""): BigDecimal =
         when (cat) {
@@ -284,6 +288,7 @@ data class Bill(
 @Serializable
 data class Ledger(
     val schema: Int = 1,
+    val importedQalam: Boolean = false,
     val ready: Boolean = false,
     val prefs: Prefs = Prefs(),
     val notes: List<Note> = emptyList(),
@@ -439,18 +444,22 @@ fun ratio(a: BigDecimal, b: BigDecimal) =
 
 fun guessCategory(text: String) =
     when {
-        Regex("такси|метро|билет|автобус|taxi|uber|bus |train|fuel", RegexOption.IGNORE_CASE)
+        Regex(
+                "такси|метро|билет|автобус|taxi|taksi|avtobus|metro|poyezd|uber|bus |train|fuel",
+                RegexOption.IGNORE_CASE,
+            )
             .containsMatchIn(text) -> "transport"
         Regex(
-                "обед|ужин|завтрак|кафе|кофе|магазин|пицц|lunch|coffee|cafe|dinner|grocery|pizza",
+                "обед|ужин|завтрак|кафе|кофе|магазин|пицц|tushlik|nonushta|ovqat|qahva|lunch|coffee|cafe|dinner|grocery|pizza",
                 RegexOption.IGNORE_CASE,
             )
             .containsMatchIn(text) -> "food"
         Regex("интернет|связь|подписк|internet|mobile|service", RegexOption.IGNORE_CASE)
             .containsMatchIn(text) -> "bills"
-        Regex("аптек|врач|лекарств|pharmacy|doctor", RegexOption.IGNORE_CASE)
+        Regex("аптек|врач|лекарств|dorixona|shifokor|pharmacy|doctor", RegexOption.IGNORE_CASE)
             .containsMatchIn(text) -> "health"
-        Regex("зарплат|salary", RegexOption.IGNORE_CASE).containsMatchIn(text) -> "salary"
+        Regex("зарплат|oylik|maosh|salary", RegexOption.IGNORE_CASE).containsMatchIn(text) ->
+            "salary"
         else -> "other"
     }
 
@@ -471,11 +480,11 @@ fun parseQuick(text: String, base: String, time: LocalDateTime = LocalDateTime.n
         )
     val reminder =
         Regex(
-            """(?i)^(завтра|tomorrow|сегодня|today)(?:\s+(?:в|at))?\s+(\d{1,2})(?::(\d\d))?\s+(.+)"""
+            """(?i)^(завтра|tomorrow|сегодня|today|ertaga|bugun)(?:\s+(?:в|at|soat))?\s+(\d{1,2})(?::(\d\d))?(?:\s*da)?\s+(.+)"""
         )
     val expense =
         Regex(
-            """(?i)^(.+?)\s+([+−-]?)\s*([€£¥$₹₽]?)\s*(\d{1,15}(?:[.,]\d+)?)\s*([a-z]{3}|руб|[€£¥$₹₽])?$"""
+            """(?i)^(.+?)\s+([+−-]?)\s*([€£¥$₹₽]?)\s*(\d{1,15}(?:[.,]\d+)?)\s*([a-z]{3}|руб|so[‘’ʻ']m|[€£¥$₹₽])?$"""
         )
     for (line in
         text.split(Regex("""[;\n]|,(?!\d)""")).map { it.trim() }.filter { it.isNotEmpty() }) {
@@ -485,12 +494,16 @@ fun parseQuick(text: String, base: String, time: LocalDateTime = LocalDateTime.n
             val due =
                 time
                     .toLocalDate()
-                    .plusDays(if (r[1].lowercase() in listOf("tomorrow", "завтра")) 1 else 0)
+                    .plusDays(
+                        if (r[1].lowercase() in listOf("tomorrow", "завтра", "ertaga")) 1 else 0
+                    )
                     .atTime(r[2].toInt(), r[3].toIntOrNull() ?: 0)
             notes += Note(title = r[4], currency = base, reminder = due.millis())
         } else if (m != null) {
             val sym = m[5].ifBlank { m[3] }
-            val code = symbols[sym.lowercase()] ?: sym.uppercase().ifBlank { base }
+            val code =
+                if (sym.lowercase().startsWith("so") && sym.length == 4) "UZS"
+                else symbols[sym.lowercase()] ?: sym.uppercase().ifBlank { base }
             val cat = guessCategory(m[1])
             if (code in currencyCodes && m[4].money(code))
                 entries +=

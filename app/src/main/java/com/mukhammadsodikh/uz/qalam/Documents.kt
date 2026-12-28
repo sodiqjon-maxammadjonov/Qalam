@@ -13,9 +13,9 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
-import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.*
@@ -175,6 +175,7 @@ fun Ui.rememberExport(password: String = ""): (String, Note?) -> Unit {
             runCatching {
                     launcher.launch(
                         Intent(Intent.ACTION_CREATE_DOCUMENT)
+                            .startAtDownloads()
                             .addCategory(Intent.CATEGORY_OPENABLE)
                             .setType(mime)
                             .putExtra(Intent.EXTRA_TITLE, "Sumori-$today." + format.lowercase())
@@ -198,7 +199,7 @@ fun Ui.DataScreen() {
     var pending by remember { mutableStateOf<Ledger?>(null) }
     val export = rememberExport(password)
     val load =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        rememberLauncherForActivityResult(DocumentPicker()) { uri ->
             b.handoff = false
             val initial = d
             if (uri != null)
@@ -210,6 +211,13 @@ fun Ui.DataScreen() {
                                     parseCsv(
                                         input.bounded(12 * 1024 * 1024).decodeToString(),
                                         initial,
+                                    )
+                                "Qalam" ->
+                                    initial.mergeQalam(
+                                        legacy(
+                                            input.bounded(32 * 1024 * 1024).decodeToString(),
+                                            initial.prefs,
+                                        )
                                     )
                                 else -> restore(a, password, input)
                             }
@@ -255,12 +263,29 @@ fun Ui.DataScreen() {
         }
         Section("import")
         Panel {
-            Tabs(listOf("SUMORI", "CSV"), mode) { mode = it }
+            Tabs(listOf("SUMORI", "Qalam", "CSV"), mode) { mode = it }
             if (mode == "SUMORI") Tx(t("password"), 13, c = sub)
             Action("import", "upload", enabled = mode != "SUMORI" || password.length >= 8) {
                 fun start() {
                     b.handoff = true
-                    load.launch(arrayOf("*/*"))
+                    load.launch(
+                        when (mode) {
+                            "Qalam" ->
+                                arrayOf(
+                                    "application/json",
+                                    "text/plain",
+                                    "application/octet-stream",
+                                )
+                            "CSV" ->
+                                arrayOf(
+                                    "text/csv",
+                                    "text/plain",
+                                    "application/vnd.ms-excel",
+                                    "application/octet-stream",
+                                )
+                            else -> arrayOf("*/*")
+                        }
+                    )
                 }
                 if (d.notes.any { it.locked }) a.verify(t) { start() } else start()
             }
@@ -277,4 +302,18 @@ fun Ui.DataScreen() {
             }
         }
     }
+}
+
+private fun Intent.startAtDownloads(): Intent =
+    putExtra(
+        android.provider.DocumentsContract.EXTRA_INITIAL_URI,
+        android.provider.DocumentsContract.buildRootUri(
+            "com.android.providers.downloads.documents",
+            "downloads",
+        ),
+    )
+
+class DocumentPicker : ActivityResultContracts.OpenDocument() {
+    override fun createIntent(context: android.content.Context, input: Array<String>): Intent =
+        super.createIntent(context, input).startAtDownloads()
 }

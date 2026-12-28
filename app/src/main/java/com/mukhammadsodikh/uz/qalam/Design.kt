@@ -66,7 +66,10 @@ class Words(private val c: Context, lang: String) {
 
     private val map = runCatching { read(lang) }.getOrElse { read("en") }
 
-    operator fun invoke(key: String) = map.optString(key, key)
+    private val fallback by lazy { read("en") }
+
+    operator fun invoke(key: String) =
+        if (map.has(key)) map.getString(key) else fallback.optString(key, key)
 }
 
 class Ui(
@@ -154,10 +157,11 @@ fun <T> Ui.editState(page: Page, name: String, initial: T): MutableState<T> =
         b.editors.getOrPut(page.visit + ":" + name) { mutableStateOf(initial) } as MutableState<T>
     }
 
+private val decodeLock = Any()
 private val covers = android.util.LruCache<Int, ImageBitmap>(3)
 
 fun coverArt(context: Context, id: Int): ImageBitmap =
-    synchronized(covers) {
+    synchronized(decodeLock) {
         covers.get(id)
             ?: android.graphics.BitmapFactory.decodeResource(context.resources, id)
                 .asImageBitmap()
@@ -179,7 +183,18 @@ fun Art(which: Int, mod: Modifier) {
             5 -> R.drawable.paper
             else -> R.drawable.day
         }
-    val img = remember(resource) { coverArt(context, resource) }
+    var image by remember(resource) { mutableStateOf(covers.get(resource)) }
+    val img = image
+    if (img == null) {
+        LaunchedEffect(resource) {
+            image =
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    coverArt(context.applicationContext, resource)
+                }
+        }
+        Spacer(mod.background(if (which == 3) ink else papers[0]))
+        return
+    }
     val count =
         when (which) {
             1,
@@ -433,7 +448,7 @@ fun Ui.Cell(
         Badge(icon, color)
         Column(Modifier.weight(1f)) {
             Tx(title, 15, true, lines = 3)
-            if (detail.isNotBlank()) Tx(detail, 13, c = sub, lines = 3)
+            if (detail.isNotBlank()) Tx(detail, 13, c = sub)
         }
         if (tail.isNotBlank())
             Box(Modifier.weight(.73f, false)) { Tx(tail, 14, true, link, lines = 2) }
@@ -476,8 +491,7 @@ fun Ui.Field(
                         else -> KeyboardType.Text
                     },
                 capitalization =
-                    if (decimal) KeyboardCapitalization.None
-                    else KeyboardCapitalization.Sentences,
+                    if (decimal) KeyboardCapitalization.None else KeyboardCapitalization.Sentences,
             ),
         shape = mid,
         textStyle =
@@ -702,13 +716,21 @@ fun Ui.Meter(value: Float, color: Color = link) {
             tween(if (p.animate) 550 else 0),
             label = "progress",
         )
-    Box(Modifier.fillMaxWidth().height(9.dp).clip(CircleShape).background(sub.copy(.14f))) {
-        Box(
-            Modifier.fillMaxHeight()
-                .fillMaxWidth(if (p.animate) fill else value)
-                .clip(CircleShape)
-                .background(color)
-        )
+    val track = sub.copy(.14f)
+    val motion = p.animate
+    Canvas(Modifier.fillMaxWidth().height(9.dp)) {
+        val fraction = (if (motion) fill else value).coerceIn(0f, 1f)
+        val width = size.width * fraction
+        val radius = androidx.compose.ui.geometry.CornerRadius(size.height * .5f)
+        drawRoundRect(track, cornerRadius = radius)
+        val start = if (layoutDirection == LayoutDirection.Rtl) size.width - width else 0f
+        if (width > 0f)
+            drawRoundRect(
+                color,
+                androidx.compose.ui.geometry.Offset(start, 0f),
+                androidx.compose.ui.geometry.Size(width, size.height),
+                radius,
+            )
     }
 }
 

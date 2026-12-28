@@ -100,6 +100,10 @@ fun Ledger.validate(): Ledger {
     }
     ids(notes.map { it.id })
     ids(entries.map { it.id })
+    entries.forEach { entry ->
+        ids(entry.receiptItems.map { it.id })
+        require(entry.receiptItems.all { it.amount.valid() })
+    }
     ids(accounts.map { it.id })
     ids(bills.map { it.id })
     ids(budgets.map { it.id })

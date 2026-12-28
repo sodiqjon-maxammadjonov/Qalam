@@ -30,13 +30,32 @@ class Store(private val context: Context) {
 
     @Synchronized
     fun load(): Ledger {
-        if (!file.exists() && !File(file.path + ".bak").exists()) return Ledger()
-        val raw = json.decodeFromString<Ledger>(atomic.readFully().decodeToString())
-        require(raw.schema == 1)
+        val existing = file.exists() || File(file.path + ".bak").exists()
+        val language = initialLanguage(context.resources.configuration.locales[0].language)
+        val current =
+            if (existing) json.decodeFromString<Ledger>(atomic.readFully().decodeToString())
+            else Ledger(prefs = Prefs(language = language))
+        require(current.schema == 1)
+        val marker = context.getSharedPreferences("sumori_upgrades", Context.MODE_PRIVATE)
+        val raw =
+            if (current.importedQalam || marker.getBoolean("qalam_v1", false)) current
+            else
+                context.readQalam(language)?.let { old ->
+                    if (existing) current.mergeQalam(old) else old
+                } ?: current
         val expired = now() - TimeUnit.DAYS.toMillis(30)
         val cleaned =
             raw.notes.filter { it.trash in 1..expired }.fold(raw) { acc, n -> acc.removeNote(n.id) }
-        if (cleaned !== raw) save(cleaned)
+        if (cleaned !== current) {
+            save(cleaned)
+            // AtomicFile.finishWrite() may only log a failed rename. Check before marking imports.
+            if (cleaned.importedQalam && !current.importedQalam) {
+                val verified = json.decodeFromString<Ledger>(atomic.readFully().decodeToString())
+                check(verified == cleaned)
+            }
+        }
+        if (cleaned.importedQalam && !marker.getBoolean("qalam_v1", false))
+            marker.edit().putBoolean("qalam_v1", true).commit()
         val keys = cleaned.attachments().map { it.key }.toSet()
         File(context.filesDir, "sumori-media")
             .listFiles()
@@ -59,10 +78,16 @@ class Store(private val context: Context) {
 }
 
 class SumoriApp : Application() {
+    var launched = false
     val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val writes = Channel<Ledger>(Channel.CONFLATED)
     val store by lazy { Store(this) }
     var writeError by mutableStateOf(false)
+
+    fun refreshAlerts() {
+        runCatching { synchronized(store) { scheduleSafely(store.load()) } }
+            .onFailure { android.util.Log.w("Sumori", "Cannot refresh reminders", it) }
+    }
 
     fun scheduleSafely(data: Ledger) {
         try {
@@ -76,9 +101,15 @@ class SumoriApp : Application() {
         super.onCreate()
         io.launch {
             for (data in writes) {
-                val ok = runCatching { store.save(data) }.isSuccess
+                val ok =
+                    runCatching {
+                            synchronized(store) {
+                                store.save(data)
+                                scheduleSafely(data)
+                            }
+                        }
+                        .isSuccess
                 withContext(Dispatchers.Main) { writeError = !ok }
-                if (ok) scheduleSafely(data)
             }
         }
     }
@@ -128,7 +159,19 @@ class Book(app: Application) : AndroidViewModel(app) {
             runCatching {
                     withContext(Dispatchers.IO) {
                         val result = context.store.load()
-                        coverArt(context, R.drawable.day)
+                        val dark =
+                            when (result.prefs.theme) {
+                                "dark" -> true
+                                "light" -> false
+                                else ->
+                                    context.resources.configuration.uiMode and
+                                        android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
+                                        android.content.res.Configuration.UI_MODE_NIGHT_YES
+                            }
+                        coverArt(
+                            context,
+                            if (dark && result.ready) R.drawable.journal else R.drawable.day,
+                        )
                         result
                     }
                 }
@@ -137,8 +180,9 @@ class Book(app: Application) : AndroidViewModel(app) {
                     unlocked = !it.prefs.lock
                     loaded = true
                     context.io.launch {
-                        context.scheduleSafely(it)
+                        context.refreshAlerts()
                         coverArt(context, R.drawable.journal)
+                        coverArt(context, R.drawable.day)
                         coverArt(context, R.drawable.paper)
                     }
                 }

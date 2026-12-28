@@ -6,4 +6,9 @@
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
     </style>
+    <style name="Sumori.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/ivory</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/launcher_bird</item>
+        <item name="postSplashScreenTheme">@style/Sumori</item>
+    </style>
 </resources>

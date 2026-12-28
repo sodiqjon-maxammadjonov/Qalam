@@ -75,6 +75,7 @@ fun Ui.Settings(k: String) {
                     Cell("database", t("backup"), t("import") + " · " + t("export"), blue) {
                         go("data")
                     }
+                    Cell("shieldcheck", t("policy"), color = purple) { go("policy") }
                     Cell("info", t("about"), "Sumori 3.0.0", leaf) { go("about") }
                 }
             }
@@ -130,6 +131,15 @@ fun Ui.Settings(k: String) {
                 Tx(t("offline"), 14, c = sub)
             }
             "notifications" -> Notifications()
+            "policy" -> {
+                Art(if (dark) 3 else 0, Modifier.fillMaxWidth().aspectRatio(2.8f).clip(corners))
+                Panel {
+                    Cell("shieldcheck", t("onDevice"), t("policyLocal"), leaf)
+                    Cell("scanline", t("permissions"), t("policyCamera"), blue)
+                    Cell("coins", t("connections"), t("policyNet"), purple)
+                    Cell("database", t("backup"), t("policyExport"), orange)
+                }
+            }
             "categories" -> {
                 var value by rememberSaveable { mutableStateOf("") }
                 Field(value, "newCategory") { value = it }
@@ -196,11 +206,14 @@ fun Ui.Notifications() {
         player = null
         playing = ""
     }
-    DisposableEffect(Unit) { onDispose { player?.release() } }
     fun preview(k: String) {
-        val same = k == playing
         stop()
-        if (same || k == "silent") return
+        if (k == "silent") return
+        if (
+            a.getSystemService(android.media.AudioManager::class.java)
+                .getStreamVolume(android.media.AudioManager.STREAM_MUSIC) == 0
+        )
+            b.notice = "muted"
         runCatching {
                 val current = MediaPlayer()
                 player = current
@@ -210,11 +223,24 @@ fun Ui.Notifications() {
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build()
                 )
-                current.setDataSource(a, soundUri(a, k))
-                current.setOnPreparedListener { it.start() }
+                val res =
+                    when (k) {
+                        "dawn" -> R.raw.tone_dawn
+                        "glass" -> R.raw.tone_glass
+                        "keys" -> R.raw.tone_keys
+                        "paper" -> R.raw.tone_paper
+                        "dew" -> R.raw.tone_dew
+                        "stars" -> R.raw.tone_stars
+                        "maple" -> R.raw.tone_maple
+                        else -> R.raw.tone_mist
+                    }
+                a.resources.openRawResourceFd(res).use { fd ->
+                    current.setDataSource(fd.fileDescriptor, fd.startOffset, fd.length)
+                }
+                current.setOnPreparedListener { if (player === it) it.start() }
                 current.setOnCompletionListener { if (player == it) stop() }
-                current.setOnErrorListener { _, _, _ ->
-                    stop()
+                current.setOnErrorListener { failed, _, _ ->
+                    if (player === failed) stop()
                     b.notice = "error"
                     true
                 }
@@ -226,11 +252,72 @@ fun Ui.Notifications() {
                 b.notice = "error"
             }
     }
+    val manager = a.getSystemService(android.app.NotificationManager::class.java)
+    var allowed by remember { mutableStateOf(manager.areNotificationsEnabled()) }
+    var exact by remember { mutableStateOf(a.hasExactAccess()) }
+    var mutedChannel by remember { mutableStateOf(false) }
+    fun refreshChannel() {
+        allowed = manager.areNotificationsEnabled()
+        exact = a.hasExactAccess()
+        val channel = manager.getNotificationChannel(notificationChannel(a, t, p.tone))
+        mutedChannel =
+            channel?.importance == android.app.NotificationManager.IMPORTANCE_NONE ||
+                (p.tone != "silent" && channel?.sound == null)
+    }
+    LaunchedEffect(p.tone) { refreshChannel() }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        refreshChannel()
+        onPauseOrDispose { stop() }
+    }
     Panel {
         Toggle("notifications", p.notify) { v ->
             if (v) a.notifyPermission()
             b.pref(p.copy(notify = v))
         }
+        if (p.notify && !allowed)
+            Action("allowAlerts", "bell") {
+                if (
+                    android.os.Build.VERSION.SDK_INT >= 33 &&
+                        a.shouldShowRequestPermissionRationale(
+                            android.Manifest.permission.POST_NOTIFICATIONS
+                        )
+                )
+                    a.notifyPermission()
+                else
+                    runCatching {
+                            a.startActivity(
+                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                    .putExtra(Settings.EXTRA_APP_PACKAGE, a.packageName)
+                            )
+                        }
+                        .onFailure { b.notice = "error" }
+            }
+        if (p.notify && allowed && mutedChannel)
+            Cell("bell", t("mutedChannel"), t(p.tone), warm) {
+                runCatching {
+                        a.startActivity(
+                            Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                                .putExtra(Settings.EXTRA_APP_PACKAGE, a.packageName)
+                                .putExtra(
+                                    Settings.EXTRA_CHANNEL_ID,
+                                    notificationChannel(a, t, p.tone),
+                                )
+                        )
+                    }
+                    .onFailure { b.notice = "error" }
+            }
+        if (p.notify && !exact && android.os.Build.VERSION.SDK_INT >= 31)
+            Cell("clock", t("exact"), t("exactHint"), orange) {
+                runCatching {
+                        a.startActivity(
+                            Intent(
+                                Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                android.net.Uri.parse("package:${a.packageName}"),
+                            )
+                        )
+                    }
+                    .onFailure { b.notice = "error" }
+            }
         Toggle("quiet", p.quiet) { b.pref(p.copy(quiet = it)) }
         if (p.quiet) {
             val hours = (0..23).map { it.toString() }
@@ -263,10 +350,8 @@ fun Ui.Notifications() {
                             .clip(mid)
                             .background(if (selected) link.copy(.085f) else Color.Transparent)
                     ) {
-                        stop()
+                        preview(k)
                         b.pref(p.copy(tone = k))
-                        notificationChannel(a, t, k)
-                        if (p.notify) a.notifyPermission()
                     }
                     .padding(7.dp),
                 8,
@@ -278,7 +363,7 @@ fun Ui.Notifications() {
                         palette[i % 6],
                         blend(palette[i % 6], Color.White, .86f),
                     ) {
-                        preview(k)
+                        if (k == playing) stop() else preview(k)
                     }
                 else Badge("moon", purple, 46)
                 Tx(t(k), 15, true, if (selected) link else fg, Modifier.weight(1f))
