@@ -60,7 +60,7 @@ fun Ui.Money() {
         Section("budgets", "all") { go("budgets") }
         if (d.budgets.isEmpty()) Empty("chartpie", "noBudget", "budget") { go("budget") }
         d.budgets.take(2).forEach { BudgetRow(it) }
-        d.allowance(today)?.let { daily ->
+        remember(d, today) { d.allowance(today) }?.let { daily ->
             Panel(color = link.copy(.1f)) {
                 Line {
                     Glyph("sparkles", link)
@@ -92,12 +92,8 @@ fun Ui.Money() {
 
 @Composable
 fun Ui.BudgetRow(v: Budget) {
-    val spent = d.spent(v, today)
+    val (spent, miss) = remember(d, v, today) { d.budgetUsage(v, today) }
     val left = v.limit.num() - spent
-    val miss =
-        d.transactions(span(v.period, today, p.sunday)).any {
-            it.fraction(v.category) > zero && d.factor(it, v.currency) == null
-        }
     Panel(click = { go("budget", v.id) }) {
         Cell(
             "chartpie",
@@ -247,6 +243,7 @@ fun Ui.Collection(key: String) {
                 val start = cursor.withDayOfMonth(1)
                 val shift = (start.dayOfWeek.value - (if (p.sunday) 0 else 1)) % 7
                 val range = span("month", cursor)
+                val billDates = remember(d.bills) { d.bills.mapTo(hashSetOf()) { it.date.local().toLocalDate() } }
                 val groups =
                     remember(d, range) {
                         d.transactions(range).groupBy { it.date.local().dayOfMonth }
@@ -274,7 +271,7 @@ fun Ui.Collection(key: String) {
                                 val selected = cursor.dayOfMonth == n
                                 val marked =
                                     groups.containsKey(n) ||
-                                        d.bills.any { it.date.local().toLocalDate() == target }
+                                        target in billDates
                                 Column(
                                     press(
                                             Modifier.weight(1f)
@@ -318,11 +315,12 @@ fun Ui.Collection(key: String) {
             }
             "byCurrency" -> {
                 val totals = d.totals()
-                val keys = (totals.keys + d.entries.map { it.currency }).sorted()
+                val byCurrency = remember(d.entries) { d.entries.groupBy { it.currency } }
+                val keys = (totals.keys + byCurrency.keys).sorted()
                 if (keys.isEmpty()) Empty("coins", "empty")
                 Tx(t("allTime"), 16, true)
                 keys.forEach { code ->
-                    val items = d.entries.filter { it.currency == code }
+                    val items = byCurrency[code].orEmpty()
                     Panel {
                         Tx(code, 21, true)
                         if (totals.containsKey(code))

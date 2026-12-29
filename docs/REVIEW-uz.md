@@ -10,9 +10,9 @@ Hisob-kitoblar `BigDecimal` bilan bajariladi. `Ledger` qoidalarini Android ekran
 
 Android 14 uchun Robolectric sinovida namuna ma’lumotlari bilan olingan ekranlar.
 
-| Qaydlar | Ro‘yxat | Tungi ko‘rinish |
+| Qaydlar | Ochiq qayd | Xaridlar |
 | --- | --- | --- |
-| ![Qaydlar](screens/notes-staggered.png) | ![Xaridlar](screens/checklist-uz.png) | ![Tungi ro‘yxat](screens/checklist-dark.png) |
+| ![Qaydlar](screens/notes-staggered.png) | ![Ochiq qayd](screens/note-dark-ru.png) | ![Xaridlar](screens/checklist-uz.png) |
 
 | Kelganlar | Rejalashtirilgan | Ruxsat va keyingi vaqt |
 | --- | --- | --- |
@@ -22,6 +22,7 @@ Android 14 uchun Robolectric sinovida namuna ma’lumotlari bilan olingan ekranl
 
 | Holat | Natija | Tekshiruv |
 | --- | --- | --- |
+| Uzun ro‘yxatni ochish va tahrirlash | 320 dp kenglikda 130% shrift bilan 1 000-vazifani belgilash va tahrirlash tekshiriladi. | AppTest |
 | Uzun qayd yonidagi qisqa kartochka osti bo‘sh qolardi | Ustunlar alohida to‘ladi. Keyingi kartochka balandligi eng kam ustunga joylanadi. | AppTest |
 | Qo‘ng‘iroqda kelgan va kelajakdagi voqealar aralashib ketardi | «Kelganlar» eng yangisini tepada ko‘rsatadi. «Rejalashtirilgan» eng yaqin muddatdan boshlanadi. O‘qilganlik qurilmada saqlanadi. | AppTest, ReminderTest |
 | Eslatma tanlangan daqiqadan bir necha soniya o‘tib ishlashi mumkin edi | Tavsiya etilgan vaqt daqiqa boshiga tekislanadi. Tinch soatdagi muddatlar uning oxiriga ko‘chadi. Ilova ochiq bo‘lganda muddat qo‘shimcha tekshiriladi. | AlarmDeliveryTest, ReminderTest |
@@ -36,10 +37,18 @@ Tarixda 150 tagacha eslatma saqlanadi. Sarlavha va matn tarix fayliga ko‘chiri
 
 ## Katta hajmga tayyorgarlik
 
-1. **Saqlash.** Hozir `Store.save` har bir saqlashda butun jurnalni JSON ko‘rinishida qayta yozadi. Yozuvlar ko‘payganda alohida elementni belgilash ham qimmatlashadi. Avval 1 000, 10 000 va 50 000 tranzaksiyali nusxalarda ochilish, qidiruv, saqlash va xotira sarfini o‘lchash kerak. Keyin Room bazasiga ko‘chirishni alohida versiyada sinash mumkin. Yozuvlar soni, valyuta bo‘yicha qoldiqlar va ilova qilingan fayllar tekshirilguncha asl fayl saqlansin.
-2. **Hisobotlar.** Bir nechta kartochka bir xil xarajatlar ro‘yxatini alohida ko‘rib chiqadi. Katta bazada operatsiyalarni qayd identifikatori bo‘yicha guruhlash va faqat kerakli davrni so‘rash foydali.
-3. **Kod tuzilishi.** Eski `QalamApp.kt` va `ui/screens` kodlari ham yig‘iladi. Eski versiyadan haqiqiy ma’lumot bilan o‘tish alohida tekshirilgach, foydalanilmaydigan ekranlarni ajratish mumkin. `Legacy.kt` importini saqlash zarur.
-4. **Chiqarish.** Haqiqiy telefonda yangi o‘rnatish va avvalgi versiya ustiga yangilashni alohida sinash kerak. Tekshiruvda ekran o‘chiq holat, quvvatni tejash, qayta yoqish, vaqt mintaqasini almashtirish, aniq signalga ruxsatni berish va qaytarib olish, ovozsiz kanal hamda qulflangan qayd bo‘lsin. Qo‘shimcha holatlar [QA ro‘yxatida](QA.md).
+### Nimalar o‘zgardi
+
+- **Qaydlar**. Matn, muddat va vazifalar bitta fonda turadi. Bajarilgan qator ustidan chiziq tortiladi. Yangi qayd muqovasiz ochiladi. Avval tanlangan muqovalar o‘z joyida qoladi. Uzun ro‘yxat ochilganda Compose ko‘rinayotgan qatorlar va ularga yaqin qismini tayyorlaydi.
+- **Saqlash**. Room bazasida yettita jadval bor. Eski ma’lumotlar birinchi ochilishda ko‘chadi. Dastur yozilgan ma’lumotni qayta o‘qib, asl nusxa bilan solishtiradi. Xato chiqsa, tranzaksiya bekor qilinadi. Dastlabki fayllar qurilmada qoladi. Keyingi saqlashlarda faqat o‘zgargan yozuvlar va tartib raqamlari bazaga yoziladi.
+- **Tezlik**. Qidiruv va tarixni saralash fon oqimida ishlaydi. Hisoblar va qaydlarga bog‘langan xarajatlar guruhlanadi. Ilova yopiq paytida eslatmani tekshirish uchun barcha xarajatlarni yuklash talab etilmaydi.
+- **Tuzilish**. Ma’lumotlar bazasi `storage/` ichida. `Book.kt` ekranlar holatini, `LedgerAnalytics.kt` hisob-kitoblarni, `History.kt` qidiruvni, `NoteEditor.kt` tahrirlashni, `NoteReader.kt` ochilgan qaydni boshqaradi. Qalam’ning avvalgi ekranlari olib tashlandi. `Legacy.kt` eski ma’lumotlarni o‘qishda ishlatiladi.
+
+### Qolgan xavflar
+
+Interfeys ochilganda barcha yozuvlar xotiraga yuklanadi. Katta ro‘yxat o‘zgarsa, uni saqlashdan oldin avvalgi ro‘yxat bilan solishtirish kerak. `PerformanceTest` 50 ming element boshiga bitta yozuv qo‘shilganda avvalgi tartib raqamlari o‘zgarmasligini tekshiradi. Qurilmadagi tezlik va xotira sarfini baholash uchun haqiqiy telefonda sovuq ishga tushish, qidiruv va saqlash vaqtini alohida o‘lchash zarur. Katta hajmda sekinlashish kuzatilsa, tarixni bazadan sahifalab yuklash keyingi qadam bo‘ladi.
+
+Haqiqiy telefonda yangi o‘rnatish va avvalgi versiya ustiga yangilashni alohida sinash kerak. Ekran o‘chiq holat, quvvatni tejash, qayta yoqish, vaqt mintaqasini almashtirish, aniq signalga ruxsatni berish va qaytarib olish, ovozsiz kanal hamda qulflangan qaydni tekshirish tartibi [QA ro‘yxatida](QA.md).
 
 Android oldindan mavjud kanalning ovozi va muhimligini foydalanuvchi boshqaruviga beradi. Sozlamalardagi kanal havolasi shu sababli kerak. Aniq signalga ruxsat bo‘lmasa, Android fon signalini kechiktirishi mumkin. Qurilma sinovlari o‘rnini avtomatik testlar to‘liq bosa olmaydi.
 

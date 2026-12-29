@@ -20,8 +20,6 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -241,7 +239,7 @@ fun Ui.ReceiptCamera(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { leave() }) {
-                Icon(Icons.Outlined.Close, t("close"), tint = Color.White)
+                Glyph("x", Color.White, 24, t("close"))
             }
             Tx(t("receipt"), 17, true, Color.White, Modifier.weight(1f), lines = 2, center = true)
             IconToggleButton(
@@ -254,11 +252,11 @@ fun Ui.ReceiptCamera(
                         CircleShape,
                     ),
             ) {
-                Icon(
-                    if (flash) Icons.Outlined.FlashOn else Icons.Outlined.FlashOff,
+                Glyph(
+                    if (flash) "flash" else "flashoff",
+                    if (!hasFlash) Color.Gray else if (flash) Color(0xFFFFAC68) else Color.White,
+                    24,
                     t("flash"),
-                    tint =
-                        if (!hasFlash) Color.Gray else if (flash) Color(0xFFFFAC68) else Color.White,
                 )
             }
         }
@@ -401,7 +399,7 @@ fun Ui.ReceiptCamera(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(enabled = !busy, onClick = { pick() }) {
-                Icon(Icons.Outlined.PhotoLibrary, t("gallery"), tint = Color.White)
+                Glyph("image", Color.White, 24, t("gallery"))
             }
             val label = t("capture")
             Box(
