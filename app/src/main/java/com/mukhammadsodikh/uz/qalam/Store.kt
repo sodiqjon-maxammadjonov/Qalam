@@ -31,16 +31,15 @@ class Store(private val context: Context) {
     @Synchronized
     fun load(): Ledger {
         val existing = file.exists() || File(file.path + ".bak").exists()
-        val language = initialLanguage(context.resources.configuration.locales[0].language)
         val current =
             if (existing) json.decodeFromString<Ledger>(atomic.readFully().decodeToString())
-            else Ledger(prefs = Prefs(language = language))
+            else Ledger()
         require(current.schema == 1)
         val marker = context.getSharedPreferences("sumori_upgrades", Context.MODE_PRIVATE)
         val raw =
             if (current.importedQalam || marker.getBoolean("qalam_v1", false)) current
             else
-                context.readQalam(language)?.let { old ->
+                context.readQalam(SYSTEM_LANGUAGE)?.let { old ->
                     if (existing) current.mergeQalam(old) else old
                 } ?: current
         val expired = now() - TimeUnit.DAYS.toMillis(30)
@@ -81,6 +80,7 @@ class SumoriApp : Application() {
     var launched = false
     val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val writes = Channel<Ledger>(Channel.CONFLATED)
+    internal val inbox by lazy { Inbox(this) }
     val store by lazy { Store(this) }
     var writeError by mutableStateOf(false)
 
@@ -148,6 +148,8 @@ class Book(app: Application) : AndroidViewModel(app) {
     val editors = mutableMapOf<String, MutableState<*>>()
     var handoff = false
     var pendingAction = ""
+    var pendingDelivery = ""
+    var selectedAlert by mutableStateOf("")
 
     init {
         load()
@@ -207,11 +209,13 @@ class Book(app: Application) : AndroidViewModel(app) {
         editors.clear()
         tab = key
         decoded = ""
+        selectedAlert = ""
     }
 
     fun back() {
         if (stack.isNotEmpty()) {
             val old = stack.removeAt(stack.lastIndex)
+            if (old.key == "alerts") selectedAlert = ""
             editors.keys.removeAll { it.startsWith(old.visit + ":") }
         } else tab = "today"
         if (stack.none { it.key == "read" || it.key == "write" }) decoded = ""

@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Qalam</string>
+    <string name="app_name">Sumori</string>
     <string name="shortcut_expense">New expense</string>
     <string name="shortcut_expense_long">Add a new expense</string>
     <string name="shortcut_note">New note</string>

@@ -1,6 +1,7 @@
 package com.mukhammadsodikh.uz.qalam
 
 import android.graphics.Bitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import java.io.*
@@ -41,7 +42,7 @@ class AppTest {
         compose.waitUntil(20000) { b.loaded }
         compose.runOnIdle {
             b.root()
-            b.commit(Ledger(prefs = Prefs(language = "ru")))
+            b.commit(Ledger(prefs = Prefs(language = "ru", base = "RUB")))
         }
         compose.mainClock.advanceTimeBy(600)
         compose.waitForIdle()
@@ -138,7 +139,16 @@ class AppTest {
                 bills = listOf(Bill(name = "Интернет", amount = "36", date = now() + 3600000)),
                 goals = listOf(Goal(name = "Новый ноутбук", amount = "1800", saved = "740")),
             )
-        compose.runOnIdle { b.commit(sample) }
+        val rubles = sample.copy(
+            prefs = sample.prefs.copy(base = "RUB"),
+            notes = sample.notes.map { it.copy(currency = "RUB") },
+            accounts = sample.accounts.map { it.copy(currency = "RUB") },
+            entries = sample.entries.map { it.copy(currency = "RUB", base = "RUB") },
+            goals = sample.goals.map { it.copy(currency = "RUB") },
+            budgets = sample.budgets.map { it.copy(currency = "RUB") },
+            bills = sample.bills.map { it.copy(currency = "RUB") },
+        )
+        compose.runOnIdle { b.commit(rubles) }
         shot("today")
         for (tab in listOf("notes", "money", "stats")) {
             compose.runOnIdle { b.root(tab) }
@@ -184,7 +194,7 @@ class AppTest {
     fun compactAndLargeType() {
         loaded()
         compose.runOnIdle {
-            b.commit(Ledger(ready = true, prefs = Prefs(language = "ru", scale = 1.3f)))
+            b.commit(Ledger(ready = true, prefs = Prefs(language = "ru", base = "RUB", scale = 1.3f)))
         }
         shot("compact")
         compose.onNodeWithText("Заметки").performClick()
@@ -194,5 +204,150 @@ class AppTest {
             b.root("today")
         }
         shot("arabic")
+    }
+
+    @Test
+    fun notificationCenterAndPaperList() {
+        loaded()
+        val at = now()
+        val list = Note(
+            title = "Xaridlar",
+            currency = "UZS",
+            reminder = at - 55_000,
+            tasks = listOf(
+                Item(text = "Sut", checked = true),
+                Item(text = "Non"),
+                Item(text = "Taksi", price = "25000"),
+            ),
+        )
+        val book = Ledger(
+            ready = true,
+            prefs = Prefs(language = "uz", base = "UZS"),
+            notes = listOf(
+                list,
+                Note(title = "Shaxsiy", locked = true, reminder = at - 60_000),
+                Note(title = "Kitobni qaytarish", reminder = at + 3_600_000),
+            ),
+            bills = listOf(Bill(name = "Internet", date = at - 65_000)),
+        )
+        compose.runOnIdle { b.commit(book) }
+        compose.waitUntil(20_000) { b.context.inbox.rows.value.size == 3 }
+        compose.onNodeWithContentDescription("Bildirishnomalar").performClick()
+        shot("alerts-uz")
+        compose.onNodeWithText("Shaxsiy").assertDoesNotExist()
+        compose.onNodeWithText("Xaridlar").performClick()
+        compose.runOnIdle {
+            assertEquals(2, b.context.inbox.rows.value.count { !it.read })
+            assertTrue(b.context.inbox.rows.value.single { it.item.id == list.id }.read)
+            b.back()
+        }
+        compose.onNodeWithText("Hammasini o‘qilgan deb belgilash").performClick()
+        compose.runOnIdle {
+            assertTrue(b.context.inbox.rows.value.all { it.read })
+            assertTrue(Inbox(b.context).rows.value.all { it.read })
+        }
+        compose.onNodeWithText("Rejalashtirilgan · 1").performClick()
+        compose.onNodeWithText("Kitobni qaytarish").assertExists()
+        shot("scheduled-uz")
+        compose.onNodeWithText("Kelganlar").performClick()
+        compose.onNodeWithText("Xaridlar").performClick()
+        shot("checklist-uz")
+        compose.onNodeWithText("Non").performScrollTo().performClick()
+        compose.runOnIdle {
+            assertTrue(b.data.note(list.id)!!.tasks[1].checked)
+            assertTrue(b.data.entries.isEmpty())
+            b.pref(b.p.copy(theme = "dark"))
+        }
+        shot("checklist-dark")
+    }
+
+    @Test
+    fun channelsUseBrandAndPrivateContent() {
+        loaded()
+        val app = b.context
+        val nm = app.getSystemService(android.app.NotificationManager::class.java)
+        val note = Note(title = "Private title", locked = true, reminder = now() - 10_000)
+        val book = Ledger(ready = true, notes = listOf(note))
+        val t = Words(app, "en")
+        val key = notificationChannel(app, t, "silent")
+        assertNull(nm.getNotificationChannel(key).sound)
+        val channel = notificationChannel(app, t, "dawn")
+        assertEquals(android.app.NotificationManager.IMPORTANCE_HIGH,
+            nm.getNotificationChannel(channel).importance)
+        compose.runOnIdle { b.commit(book) }
+        compose.waitUntil(20_000) { app.inbox.rows.value.any { it.item.id == note.id } }
+        app.refreshAlerts()
+        val event = app.inbox.rows.value.single()
+        assertFalse(event.read)
+        assertFalse(event.item.title(book, t).contains(note.title))
+        val posted = nm.activeNotifications.single { it.tag == event.item.key }.notification
+        assertEquals(blue.toArgb(), posted.color)
+        assertEquals(R.drawable.ic_notification, posted.smallIcon.resId)
+        assertNotNull(posted.getLargeIcon())
+        assertNotNull(posted.publicVersion)
+        assertFalse(posted.extras.getString(android.app.Notification.EXTRA_TITLE) == note.title)
+        app.inbox.markRead(event.item.key)
+        app.refreshAlerts()
+        assertTrue(nm.activeNotifications.none { it.tag == event.item.key })
+    }
+
+    @Test
+    fun reminderSettingsShowPermissionAndEffectiveTime() {
+        loaded()
+        val manager = b.context.getSystemService(android.app.NotificationManager::class.java)
+        org.robolectric.Shadows.shadowOf(manager).setNotificationsEnabled(true)
+        org.robolectric.shadows.ShadowAlarmManager.setCanScheduleExactAlarms(false)
+        val tomorrow = LocalDate.now().plusDays(1)
+        val prefs = Prefs(language = "uz", base = "UZS", quiet = true, start = 22, end = 8)
+        val data = Ledger(ready = true, prefs = prefs,
+            notes = listOf(Note(title = "Yo‘l", reminder = tomorrow.atTime(5, 0).millis())))
+        compose.runOnIdle {
+            b.commit(data)
+            b.go("settings")
+        }
+        compose.onNodeWithText("Aniq vaqtga ruxsat berish").performClick()
+        compose.onNodeWithText("Aniq vaqtga ruxsat berish").assertExists()
+        compose.onNodeWithText(", 08:00", substring = true).assertExists()
+        shot("timing-uz")
+        compose.runOnIdle { b.root() }
+        compose.waitForIdle()
+        org.robolectric.shadows.ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        compose.runOnIdle { b.go("notifications") }
+        compose.onNodeWithText("Aniq vaqtdagi eslatmalar yoqilgan").assertExists()
+        shot("timing-enabled-uz")
+    }
+
+    @Test
+    fun shortCardsDoNotWaitForTheirTallNeighbor() {
+        loaded()
+        val at = now()
+        val sample = listOf(
+            Note(title = "На сегодня", pinned = true,
+                tasks = listOf(Item(text = "Подвести итоги месяца", checked = true),
+                    Item(text = "Подготовить презентацию"))),
+            Note(title = "Идеи для нового проекта", pinned = true, cover = 1,
+                body = "Минималистичный интерфейс, понятная навигация и полезные функции.",
+                tasks = listOf(Item(text = "Собрать референсы", checked = true),
+                    Item(text = "Сделать прототип"))),
+            Note(title = "Нн", cover = 1),
+            Note(title = "Книги на январь", cover = 5, body = "Выделить время на чтение."),
+            Note(title = "Покупки к Новому году", cover = 2,
+                tasks = listOf(Item(text = "Мандарины"), Item(text = "Подарки"))),
+        ).mapIndexed { index, note -> note.copy(updated = at - index, currency = "RUB") }
+        compose.runOnIdle {
+            b.commit(Ledger(ready = true, notes = sample,
+                prefs = Prefs(language = "ru", theme = "dark", base = "RUB")))
+            b.root("notes")
+        }
+        shot("notes-staggered")
+        fun bounds(title: String) = compose.onNodeWithText(title).fetchSemanticsNode().boundsInRoot
+        val tall = bounds(sample[1].title)
+        val short = bounds(sample[2].title)
+        val next = bounds(sample[3].title)
+        assertTrue("The short lane must not wait for the other card", next.top < tall.bottom)
+        assertTrue("Cards must not overlap", next.top >= short.bottom)
+        assertEquals(short.left, next.left, 1f)
+        compose.onNodeWithText(sample[3].title).performClick()
+        compose.runOnIdle { assertEquals(sample[3].id, b.page.ref) }
     }
 }

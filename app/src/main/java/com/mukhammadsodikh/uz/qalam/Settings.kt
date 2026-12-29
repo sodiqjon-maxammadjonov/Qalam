@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.*
 import androidx.compose.ui.*
@@ -26,20 +27,35 @@ import androidx.compose.ui.unit.*
 import java.time.*
 
 @Composable
+fun Ui.LanguagePicker() {
+    val system = initialLanguage(LocalConfiguration.current.locales[0].language)
+    Pick(
+        "language",
+        p.language,
+        listOf(SYSTEM_LANGUAGE) + languageNames.keys,
+        "languages",
+        { if (it == SYSTEM_LANGUAGE) t("system") + " · " + languageNames[system]
+          else languageNames[it].orEmpty() },
+    ) { b.pref(p.copy(language = it)) }
+}
+
+@Composable
 fun Ui.Settings(k: String) {
     PageColumn {
         Head(k)
         when (k) {
             "settings" -> {
-                Pick(
-                    "language",
-                    p.language,
-                    languageNames.keys.toList(),
-                    "languages",
-                    { languageNames[it].orEmpty() },
-                ) {
-                    b.pref(p.copy(language = it))
+                val access = reminderAccess()
+                val warning = access.problem(p)
+                Panel(color = if (warning == null) card else blend(card, warm, .085f), pad = 12) {
+                    Cell(
+                        if (warning == null) "bell" else "clock",
+                        t("notifications"),
+                        if (warning == null) t("exactOn") + " · " + t(p.tone) else t(warning),
+                        if (warning == null) good else warm,
+                    ) { go("notifications") }
                 }
+                LanguagePicker()
                 Pick("mode", p.mode, listOf("full", "simple", "notebook"), "layoutdashboard") {
                     b.pref(p.copy(mode = it))
                 }
@@ -48,14 +64,6 @@ fun Ui.Settings(k: String) {
                 Panel(gap = 1) {
                     Cell("palette", t("appearance"), t(p.theme), purple) { go("appearance") }
                     Cell("layoutdashboard", t("dashboard"), color = orange) { go("dashboard") }
-                    Cell(
-                        "bell",
-                        t("notifications"),
-                        if (p.notify) t(p.tone) else t("silent"),
-                        leaf,
-                    ) {
-                        go("notifications")
-                    }
                     Cell("shieldcheck", t("private"), color = blue) { go("private") }
                 }
                 if (p.mode != "notebook")
@@ -252,72 +260,29 @@ fun Ui.Notifications() {
                 b.notice = "error"
             }
     }
-    val manager = a.getSystemService(android.app.NotificationManager::class.java)
-    var allowed by remember { mutableStateOf(manager.areNotificationsEnabled()) }
-    var exact by remember { mutableStateOf(a.hasExactAccess()) }
-    var mutedChannel by remember { mutableStateOf(false) }
-    fun refreshChannel() {
-        allowed = manager.areNotificationsEnabled()
-        exact = a.hasExactAccess()
-        val channel = manager.getNotificationChannel(notificationChannel(a, t, p.tone))
-        mutedChannel =
-            channel?.importance == android.app.NotificationManager.IMPORTANCE_NONE ||
-                (p.tone != "silent" && channel?.sound == null)
-    }
-    LaunchedEffect(p.tone) { refreshChannel() }
+    val access = reminderAccess()
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
-        refreshChannel()
         onPauseOrDispose { stop() }
     }
-    Panel {
+    Panel(gap = 4) {
         Toggle("notifications", p.notify) { v ->
             if (v) a.notifyPermission()
             b.pref(p.copy(notify = v))
         }
-        if (p.notify && !allowed)
-            Action("allowAlerts", "bell") {
-                if (
-                    android.os.Build.VERSION.SDK_INT >= 33 &&
-                        a.shouldShowRequestPermissionRationale(
-                            android.Manifest.permission.POST_NOTIFICATIONS
-                        )
-                )
-                    a.notifyPermission()
-                else
-                    runCatching {
-                            a.startActivity(
-                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                                    .putExtra(Settings.EXTRA_APP_PACKAGE, a.packageName)
-                            )
-                        }
-                        .onFailure { b.notice = "error" }
-            }
-        if (p.notify && allowed && mutedChannel)
-            Cell("bell", t("mutedChannel"), t(p.tone), warm) {
-                runCatching {
-                        a.startActivity(
-                            Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-                                .putExtra(Settings.EXTRA_APP_PACKAGE, a.packageName)
-                                .putExtra(
-                                    Settings.EXTRA_CHANNEL_ID,
-                                    notificationChannel(a, t, p.tone),
-                                )
-                        )
-                    }
-                    .onFailure { b.notice = "error" }
-            }
-        if (p.notify && !exact && android.os.Build.VERSION.SDK_INT >= 31)
-            Cell("clock", t("exact"), t("exactHint"), orange) {
-                runCatching {
-                        a.startActivity(
-                            Intent(
-                                Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                                android.net.Uri.parse("package:${a.packageName}"),
-                            )
-                        )
-                    }
-                    .onFailure { b.notice = "error" }
-            }
+        if (p.notify) {
+            val rows by b.context.inbox.rows.collectAsStateWithLifecycle()
+            val next = remember(d, rows, access) { nextAlert(d, now()) }
+            DeliveryStatus(access, next, settings = true)
+        }
+    }
+    Panel {
+        if (p.notify && access.allowed)
+            Cell(
+                "bell",
+                t(if (access.muted) "mutedChannel" else "sound"),
+                t(p.tone) + " · Android",
+                if (access.muted) warm else link,
+            ) { channelSettings() }
         Toggle("quiet", p.quiet) { b.pref(p.copy(quiet = it)) }
         if (p.quiet) {
             val hours = (0..23).map { it.toString() }

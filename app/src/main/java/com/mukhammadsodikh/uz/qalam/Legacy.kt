@@ -4,7 +4,7 @@ import android.content.Context
 import java.io.File
 import org.json.JSONObject
 
-fun initialLanguage(code: String) = code.lowercase().takeIf { it in languageNames } ?: "en"
+fun initialLanguage(code: String) = code.substringBefore('-').substringBefore('_').lowercase().takeIf { it in languageNames } ?: "en"
 
 fun legacy(raw: String, p: Prefs = Prefs(), limits: String = ""): Ledger {
     val root = JSONObject(raw)

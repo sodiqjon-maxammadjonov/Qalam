@@ -55,7 +55,7 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) open(intent)
-        val cold = !book.context.launched && savedInstanceState == null
+        val cold = !book.context.launched && savedInstanceState == null && book.pendingAction.isEmpty()
         book.context.launched = true
         val launch =
             if (cold && android.animation.ValueAnimator.areAnimatorsEnabled()) SplashHandoff()
@@ -76,6 +76,7 @@ class MainActivity : FragmentActivity() {
 
     private fun open(intent: Intent) {
         book.pendingAction = intent.getStringExtra("open").orEmpty()
+        book.pendingDelivery = intent.getStringExtra("delivery").orEmpty()
         book.session++
     }
 
@@ -128,13 +129,20 @@ class MainActivity : FragmentActivity() {
         )
     }
 
+    fun canRequestNotifications() =
+        android.os.Build.VERSION.SDK_INT >= 33 &&
+            (!getPreferences(MODE_PRIVATE).getBoolean("asked_notifications", false) ||
+                shouldShowRequestPermissionRationale(android.Manifest.permission.POST_NOTIFICATIONS))
+
     fun notifyPermission() {
         if (
             android.os.Build.VERSION.SDK_INT >= 33 &&
                 checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
-                    android.content.pm.PackageManager.PERMISSION_GRANTED
-        )
+                    android.content.pm.PackageManager.PERMISSION_GRANTED && canRequestNotifications()
+        ) {
+            getPreferences(MODE_PRIVATE).edit().putBoolean("asked_notifications", true).apply()
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 991)
+        }
     }
 }
 
@@ -142,7 +150,7 @@ class MainActivity : FragmentActivity() {
 fun MainActivity.Sumori(b: Book) {
     val ledger = b.ledger.collectAsStateWithLifecycle()
     val p = ledger.value.prefs
-    val words = remember(p.language) { Words(this, p.language) }
+    val words = remember(p.language, LocalConfiguration.current.locales) { Words(this, p.language) }
     val dark =
         when (p.theme) {
             "dark" -> true
@@ -158,6 +166,21 @@ fun MainActivity.Sumori(b: Book) {
                 today = now.toLocalDate()
                 val midnight = today.plusDays(1).atStartOfDay(now.zone)
                 delay(Duration.between(now, midnight).toMillis().coerceAtLeast(1L))
+            }
+        }
+    }
+    // Android may batch inexact alarms. While visible, also wake on the next deadline.
+    LaunchedEffect(owner, ledger.value, b.loaded) {
+        if (!b.loaded) return@LaunchedEffect
+        val current = ledger.value
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                while (true) {
+                    val at = now()
+                    val next = nextAlert(current, at) ?: break
+                    delay(next - at)
+                    b.context.refreshAlerts()
+                }
             }
         }
     }
@@ -182,13 +205,19 @@ fun MainActivity.Sumori(b: Book) {
                 b.loaded &&
                 ledger.value.ready &&
                 b.pendingAction.isNotEmpty() &&
-                b.stack.isEmpty()
+                (b.stack.isEmpty() || b.pendingAction == "alerts")
         ) {
             when (val k = b.pendingAction) {
                 "today" -> b.root()
                 "quick",
-                "write",
-                "alerts" -> b.go(k)
+                "write" -> b.go(k)
+                "alerts" -> {
+                    val key = b.pendingDelivery
+                    if (key.isNotEmpty()) b.context.inbox.markRead(key)
+                    b.selectedAlert = key
+                    b.go(k)
+                    b.pendingDelivery = ""
+                }
                 "entry" -> if (p.mode != "notebook") b.go(k, seed = b.entry()) else b.go("write")
             }
             b.pendingAction = ""
@@ -214,7 +243,7 @@ fun MainActivity.Sumori(b: Book) {
     CompositionLocalProvider(
         LocalDensity provides Density(den.density, den.fontScale * p.scale),
         LocalLayoutDirection provides
-            if (p.language == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr,
+            if (words.language == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr,
     ) {
         MaterialTheme(colorScheme = scheme) {
             Box(
@@ -268,15 +297,7 @@ fun Ui.Welcome() {
         Art(if (dark) 3 else 0, Modifier.fillMaxWidth().aspectRatio(2.15f).clip(corners))
         Tx(t("hello"), 26, true)
         Tx(t("intro"), 15, c = sub)
-        Pick(
-            "language",
-            p.language,
-            languageNames.keys.toList(),
-            "languages",
-            { languageNames[it].orEmpty() },
-        ) {
-            b.pref(p.copy(language = it))
-        }
+        LanguagePicker()
         Pick("mode", p.mode, listOf("full", "simple", "notebook"), "layoutdashboard") {
             b.pref(p.copy(mode = it))
         }
@@ -367,10 +388,10 @@ fun Ui.Shell() {
                             "budgets",
                             "goals",
                             "payments",
-                            "alerts",
                             "calendar",
                             "owed",
                             "byCurrency" -> Collection(target.key)
+                            "alerts" -> NotificationCenter()
                             "exchange" -> Rates()
                             "settings",
                             "appearance",

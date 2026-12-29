@@ -85,7 +85,7 @@ fun backup(c: Context, d: Ledger, password: String, out: OutputStream) {
 fun Ledger.validate(): Ledger {
     require(
         schema == 1 &&
-            prefs.language in languageNames &&
+            (prefs.language == SYSTEM_LANGUAGE || prefs.language in languageNames) &&
             prefs.scale in .8f..1.5f &&
             prefs.tone in sounds
     )

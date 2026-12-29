@@ -35,12 +35,16 @@ fun Ui.PeriodNavigation(label: String, prev: () -> Unit, next: () -> Unit) {
     }
 }
 
+internal fun statsGroup(metric: String, preferred: String): String =
+    if (metric == "flow" && preferred == "byNote") "byCategory" else preferred
+
 @Composable
 fun Ui.Stats() {
     var period by rememberSaveable { mutableStateOf("month") }
     var delta by rememberSaveable { mutableLongStateOf(0) }
     var metric by rememberSaveable { mutableStateOf("expenses") }
-    var group by rememberSaveable { mutableStateOf("byCategory") }
+    var preference by rememberSaveable { mutableStateOf("byCategory") }
+    val group = statsGroup(metric, preference)
     val current = today.shift(period, delta)
     val span = span(period, current, p.sunday)
     val previous = span(period, current.shift(period, -1), p.sunday)
@@ -54,7 +58,11 @@ fun Ui.Stats() {
             else -> e.cost
         }
     val total = list.sumOf { number(it) * (d.factor(it) ?: zero) }
-    val prev = d.transactions(previous).sumOf { number(it) * (d.factor(it) ?: zero) }
+    val previousList = remember(d, previous) { d.transactions(previous) }
+    val prev = previousList.sumOf { number(it) * (d.factor(it) ?: zero) }
+    val incomplete = (list.asSequence() + previousList.asSequence()).any {
+        number(it).signum() != 0 && d.factor(it) == null
+    }
     val diff = total - prev
     val entries =
         remember(list, group, metric, d) {
@@ -151,7 +159,7 @@ fun Ui.Stats() {
             val groups =
                 if (net) listOf("byCategory", "byCurrency")
                 else listOf("byCategory", "byCurrency", "byNote")
-            Tabs(groups, group) { group = it }
+            Tabs(groups, group) { preference = it }
             Panel {
                 entries.forEachIndexed { i, row ->
                     val label =
@@ -175,7 +183,7 @@ fun Ui.Stats() {
         Section("compare")
         Panel {
             val series =
-                remember(list, metric, d, period) {
+                remember(list, metric, d, period, span) {
                     val slots =
                         when (period) {
                             "year" -> 12
@@ -230,6 +238,7 @@ fun Ui.Stats() {
                 )
                 Tx(date(span.end - 1, if (period == "day") "HH:mm" else "d MMM"), 12, c = sub)
             }
+            if (incomplete) Missing()
             fun compareText() = (if (diff > zero) "+" else "") + fmt(diff)
             Cell(
                 "clock",

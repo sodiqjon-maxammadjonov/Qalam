@@ -11,7 +11,7 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.lazy.staggeredgrid.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -141,7 +141,7 @@ fun Ui.Dictate(result: (String) -> Unit) {
                             RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                             RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
                         )
-                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE, p.language)
+                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE, t.language)
                         .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
                 )
             }
@@ -238,40 +238,50 @@ fun Ui.Notes() {
                 else -> 2
             }
         val lead = result.firstOrNull()?.takeIf { it.pinned || it.cover > 0 }
-        val chunks =
-            remember(result, count) { result.drop(if (lead != null) 1 else 0).chunked(count) }
-        LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item {
-                Head("notes", false) {
-                    Round("search", "search") { go("search") }
-                    Round("slidershorizontal", "filter") { detail = !detail }
-                }
-                Spacer(Modifier.height(9.dp))
-                Tabs(
-                    listOf("all", "lists") +
-                        (if (p.mode == "notebook") emptyList() else listOf("linked")) +
-                        listOf("archive", "trash", "pinned"),
-                    filter,
-                ) {
-                    filter = it
-                    folder = ""
+        val full = StaggeredGridItemSpan.FullLine
+        val start = if (lead == null) 0 else 1
+        // Each column advances independently. A one-line note should not leave a hole
+        // beneath it just because the adjacent note contains a checklist or long body.
+        LazyVerticalStaggeredGrid(
+            columns = StaggeredGridCells.Fixed(count),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 24.dp),
+            verticalItemSpacing = 12.dp,
+            horizontalArrangement = Arrangement.spacedBy(11.dp),
+        ) {
+            item(key = "heading", span = full) {
+                Column {
+                    Head("notes", false) {
+                        Round("search", "search") { go("search") }
+                        Round("slidershorizontal", "filter") { detail = !detail }
+                    }
+                    Spacer(Modifier.height(9.dp))
+                    Tabs(
+                        listOf("all", "lists") +
+                            (if (p.mode == "notebook") emptyList() else listOf("linked")) +
+                            listOf("archive", "trash", "pinned"),
+                        filter,
+                    ) {
+                        filter = it
+                        folder = ""
+                    }
                 }
             }
             if (detail)
-                item {
+                item(key = "sort", span = full) {
                     Tabs(listOf("newest", "oldest", "az"), p.sort) { b.pref(p.copy(sort = it)) }
                 }
             if (folders.isNotEmpty())
-                item {
+                item(key = "folders", span = full) {
                     Line(Modifier.horizontalScroll(rememberScrollState())) {
                         (listOf("") + folders).forEach { f ->
                             Chip(f.ifBlank { t("all") }, f == folder, "folder") { folder = f }
                         }
                     }
                 }
-            if (filter == "trash") item { Tx(t("trashHint"), 13, c = sub) }
+            if (filter == "trash") item(key = "trash", span = full) { Tx(t("trashHint"), 13, c = sub) }
             if (result.isEmpty())
-                item {
+                item(key = "empty", span = full) {
                     Empty(
                         "notebooktext",
                         if (filter == "all") "firstNote" else "empty",
@@ -280,14 +290,14 @@ fun Ui.Notes() {
                         go("write")
                     }
                 }
-            if (lead != null) item { Paper(lead, true) }
-            items(chunks, key = { "row-" + it.first().id }, contentType = { "notes" }) { chunk ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                    chunk.forEach { n -> Box(Modifier.weight(1f)) { Paper(n, false) } }
-                    repeat(count - chunk.size) { Spacer(Modifier.weight(1f)) }
-                }
+            if (lead != null) item(key = "note-" + lead.id, span = full) { Paper(lead, true) }
+            items(
+                count = result.size - start,
+                key = { "note-" + result[it + start].id },
+                contentType = { "note" },
+            ) { index ->
+                Paper(result[index + start], false)
             }
-            item { Spacer(Modifier.height(12.dp)) }
         }
     }
 }
@@ -298,26 +308,12 @@ fun Ui.Paper(n: Note, featured: Boolean) {
     val bgPaper =
         if (n.cover != 0 || featured) card
         else if (dark) blend(papers[n.color], card, .86f) else papers[n.color]
-    val fold =
-        if (n.cover == 0 && !featured)
-            Modifier.drawWithContent {
-                drawContent()
-                val r = 25.dp.toPx()
-                val path =
-                    Path().apply {
-                        moveTo(size.width - r, 0f)
-                        lineTo(size.width, r)
-                        lineTo(size.width - r, r)
-                        close()
-                    }
-                drawPath(path, ink.copy(.10f))
-            }
-        else Modifier
-    Panel(m = fold.clip(corners), color = bgPaper, pad = 0, gap = 0, click = { open(n) }) {
+    val fold = if (n.cover == 0) Modifier.foldedCorner(bgPaper) else Modifier
+    Panel(m = fold, color = bgPaper, pad = 0, gap = 0, paper = true, click = { open(n) }) {
         if (n.cover > 0 && !lock)
             Art(n.cover, Modifier.fillMaxWidth().height(if (featured) 125.dp else 91.dp))
         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Line(gap = 6) {
+            Line(Modifier.padding(end = if (n.cover == 0) 17.dp else 0.dp), gap = 6) {
                 if (n.pinned || lock) Glyph(if (lock) "lock" else "pin", link, 16)
                 Tx(
                     if (lock) t("lockedNote") else label(n),
@@ -345,12 +341,10 @@ fun Ui.Paper(n: Note, featured: Boolean) {
                         Tx(n.files.first().name, 12, c = sub, lines = 1)
                     }
                 if (n.plan > zero && p.mode != "notebook") {
-                    val spent =
-                        d.entries
-                            .filter { it.note == n.id }
-                            .sumOf { it.cost * (d.factor(it, n.currency) ?: zero) }
-                    Meter(ratio(spent, n.plan))
-                    Tx(fmt(spent, n.currency) + " / " + fmt(n.plan, n.currency), 13, true, link)
+                    val summary = remember(d, n) { d.noteSpending(n) }
+                    Meter(ratio(summary.total, n.plan))
+                    Tx(fmt(summary.total, n.currency) + " / " + fmt(n.plan, n.currency), 13, true, link)
+                    if (summary.missing) Missing()
                 }
                 Tx(
                     listOf(n.folder, date(n.updated, "d MMM"))
@@ -400,7 +394,7 @@ fun Ui.Write(page: Page) {
             n.reminder != initial.reminder && n.reminder > 0 && n.reminder <= now() ->
                 b.notice = "future"
             else -> {
-                if (n.reminder > 0) a.notifyPermission()
+                if (p.notify && n.reminder > now() && n.reminder != initial.reminder) a.notifyPermission()
                 if (n.locked) b.decoded = n.id
                 b.put(
                     n.copy(
@@ -477,10 +471,13 @@ fun Ui.Write(page: Page) {
                 }
             }
             Toggle("reminder", n.reminder > 0) {
-                n = n.copy(reminder = if (it) now() + 3600000 else 0)
+                n = n.copy(reminder = if (it) defaultReminder(now()) else 0)
             }
         }
-        if (n.reminder > 0) DateField(n.reminder) { n = n.copy(reminder = it) }
+        if (n.reminder > 0) {
+            DateField(n.reminder) { n = n.copy(reminder = it) }
+            DeliveryStatus(reminderAccess(), n.reminder)
+        }
         Section("cover")
         Line(Modifier.horizontalScroll(rememberScrollState())) {
             Chip(t("none"), n.cover == 0) { n = n.copy(cover = 0) }
@@ -558,7 +555,7 @@ fun Ui.Read(id: String) {
         }
         return
     }
-    val linked = d.entries.filter { it.note == id }
+    val linked = remember(d.entries, id) { d.entries.filter { it.note == id } }
     var confirm by remember { mutableStateOf(false) }
     if (confirm)
         Confirm("deleteSure", "delete", { confirm = false }) {
@@ -576,82 +573,46 @@ fun Ui.Read(id: String) {
             }
         }
         if (n.cover != 0) Art(n.cover, Modifier.fillMaxWidth().aspectRatio(2f).clip(corners))
-        Panel {
-            if (n.title.isNotBlank()) Tx(n.title, 24, true)
-            Tx(
-                listOf(date(n.updated, "d MMM yyyy, HH:mm"), n.folder, n.tags)
-                    .filter { it.isNotBlank() }
-                    .joinToString(" · "),
-                13,
-                c = sub,
-            )
-            if (n.body.isNotBlank())
-                Selection {
-                    Text(
-                        styled(n.body),
-                        fontFamily = Manrope,
-                        color = fg,
-                        fontSize = 17.sp,
-                        lineHeight = 27.sp,
-                    )
-                }
-            if (n.reminder > 0) Cell("bell", date(n.reminder, "d MMM yyyy, HH:mm"), color = orange)
-        }
-        if (n.tasks.isNotEmpty()) {
-            Panel {
-                Meter(
-                    ratio(n.tasks.count { it.checked }.toBigDecimal(), n.tasks.size.toBigDecimal()),
-                    good,
+        PaperStack(n.tasks.isNotEmpty()) {
+            Panel(
+                m = Modifier.foldedCorner(card),
+                paper = true,
+            ) {
+                if (n.title.isNotBlank()) Tx(n.title, 24, true, m = Modifier.padding(end = 16.dp))
+                Tx(
+                    listOf(date(n.updated, "d MMM yyyy, HH:mm"), n.folder, n.tags)
+                        .filter { it.isNotBlank() }
+                        .joinToString(" · "),
+                    13,
+                    c = sub,
                 )
-                n.tasks.forEach { item ->
-                    val e = linked.firstOrNull { it.item == item.id }
-                    Line(Modifier.fillMaxWidth(), 4) {
-                        Checkbox(
-                            item.checked,
-                            if (!n.active) null
-                            else
-                                { checked ->
-                                    b.put(
-                                        n.copy(
-                                            tasks =
-                                                n.tasks.map {
-                                                    if (it == item) it.copy(checked = checked)
-                                                    else it
-                                                }
-                                        )
-                                    )
-                                },
+                if (n.body.isNotBlank())
+                    Selection {
+                        Text(
+                            styled(n.body),
+                            fontFamily = Manrope,
+                            color = fg,
+                            fontSize = 17.sp,
+                            lineHeight = 27.sp,
                         )
-                        Column(Modifier.weight(1f)) {
-                            Tx(item.text, 15, true)
-                            if (item.price.isNotBlank() && p.mode != "notebook")
-                                Tx(fmt(item.price.num(), n.currency), 13, c = sub)
-                        }
-                        if (n.active && p.mode != "notebook")
-                            Round(
-                                if (e == null) "wallet" else "circlecheck",
-                                if (e == null) "pay" else "paid",
-                                if (e == null) link else good,
-                            ) {
-                                if (e != null) go("entry", e.id, e)
-                                else go("entry", seed = b.entry(note = n.id, item = item))
-                            }
                     }
-                }
+                if (n.reminder > 0) Cell("bell", date(n.reminder, "d MMM yyyy, HH:mm"), color = orange)
             }
+            if (n.tasks.isNotEmpty()) Checklist(n, linked)
         }
         n.files.forEach { AttachmentRow(it) }
         if (p.mode != "notebook" && n.active) {
-            val sum = linked.sumOf { it.cost * (d.factor(it, n.currency) ?: zero) }
+            val summary = remember(d, n) { d.noteSpending(n) }
+            val sum = summary.total
             Section("operations", "add") { go("entry", seed = b.entry(note = id)) }
             if (n.plan > zero || linked.isNotEmpty())
-                Panel {
+                Panel(paper = true) {
                     Tx(t("spent") + " · " + fmt(sum, n.currency), 16, true)
                     if (n.plan > zero) {
                         Meter(ratio(sum, n.plan))
                         Tx(t("planned") + " · " + fmt(n.plan, n.currency), 14, c = sub)
                     }
-                    if (linked.any { d.factor(it, n.currency) == null }) Missing()
+                    if (summary.missing) Missing()
                     linked.forEach { EntryLine(it) }
                 }
         }

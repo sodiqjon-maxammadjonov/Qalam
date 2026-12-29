@@ -124,7 +124,7 @@ fun Ui.Hero(money: Boolean = false, notes: Boolean = false) {
                 else -> 0
             },
         modifier =
-            press(Modifier.clip(RoundedCornerShape(27.dp))) {
+            press(Modifier.shadow(8.dp, RoundedCornerShape(27.dp), spotColor = ink).clip(RoundedCornerShape(27.dp))) {
                 if (notes) go("write") else if (simple) go("history") else go("accounts")
             },
         contrast = p.contrast,
@@ -189,13 +189,7 @@ fun Ui.Today() {
         Line(Modifier.fillMaxWidth(), 4) {
             Box(Modifier.weight(1f)) { Brand() }
             Round("search", "search") { go("search") }
-            Round(
-                "bell",
-                "reminders",
-                if (d.notes.any { it.reminder > 0 } || d.bills.isNotEmpty()) link else fg,
-            ) {
-                go("alerts")
-            }
+            NotificationBell()
             Round("settings", "settings") { go("settings") }
         }
         Hero(notes = notesOnly)
@@ -310,7 +304,7 @@ fun Ui.Quick() {
     var confirm by remember { mutableStateOf(false) }
     fun save() {
         if (b.page.key != "quick") return
-        if (draft.notes.any { it.reminder > 0 }) a.notifyPermission()
+        if (p.notify && draft.notes.any { it.reminder > 0 }) a.notifyPermission()
         b.commit(d.copy(entries = list + d.entries, notes = draft.notes + d.notes))
         b.finishEditor()
     }
@@ -337,6 +331,9 @@ fun Ui.Quick() {
                         if (n.reminder > 0) date(n.reminder, "d MMM, HH:mm") else t("note"),
                     )
                 }
+            }
+            draft.notes.map { it.reminder }.filter { it > 0 }.minOrNull()?.let {
+                DeliveryStatus(reminderAccess(), it)
             }
             if (list.any { d.factor(it) == null }) Tx(t("rateHint"), 13, c = sub)
             Action("confirm", "check") {
@@ -384,8 +381,8 @@ fun Ui.History(page: Page) {
                                 it.category == category ||
                                 it.category2 == category) &&
                             (it.matches(q) ||
-                                cat(it.category).contains(q, true) ||
-                                d.account(it.account)?.name?.contains(q, true) == true)
+                                cat(it.category).containsTerm(q) ||
+                                d.account(it.account)?.name?.containsTerm(q) == true)
                     }
                 when (sort) {
                     "oldest" -> found.sortedBy { it.date }

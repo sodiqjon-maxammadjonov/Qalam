@@ -166,9 +166,8 @@ fun Ui.Collection(key: String) {
     var day by rememberSaveable { mutableLongStateOf(today.millis()) }
     val cursor = day.local().toLocalDate()
     PageColumn {
-        Head(if (key == "alerts") "reminders" else key) {
+        Head(key) {
             if (add != "") Round("plus", "add", Color.White, accent) { go(add) }
-            if (key == "alerts") Round("settings", "settings") { go("notifications") }
         }
         when (key) {
             "accounts" -> {
@@ -334,22 +333,10 @@ fun Ui.Collection(key: String) {
                 }
                 Action("exchange", "coins") { go("exchange") }
             }
-            "payments",
-            "alerts" -> {
+            "payments" -> {
                 if (p.mode != "notebook")
                     d.bills.sortedBy { it.date }.forEach { bill -> Panel { BillRow(bill) } }
-                val reminders =
-                    d.notes.filter { it.active && it.reminder > 0 }.sortedBy { it.reminder }
-                if (key == "alerts")
-                    reminders.forEach { n ->
-                        Panel {
-                            Tx(date(n.reminder, "d MMM, HH:mm"), 14, true, link)
-                            NoteRow(n)
-                        }
-                    }
-                if (d.bills.isEmpty() && key == "alerts" && reminders.isEmpty())
-                    Empty("bell", "empty")
-                if (key == "payments") Tx(t("billHint"), 14, c = sub)
+                Tx(t("billHint"), 14, c = sub)
             }
         }
         if (add != "")
@@ -375,7 +362,9 @@ fun Ui.PlanEditor(page: Page) {
             ?: Bill(
                 currency = p.base,
                 date =
-                    if (id.startsWith("date:")) id.drop(5).toLong() + 36000000 else now() + 86400000,
+                    if (id.startsWith("date:"))
+                        id.drop(5).toLong().local().toLocalDate().atTime(10, 0).millis()
+                    else now().local().plusDays(1).withSecond(0).withNano(0).millis(),
             )
     }
     var acc by editState(page, "acc", initialA)
@@ -468,7 +457,7 @@ fun Ui.PlanEditor(page: Page) {
                 }
                 else -> {
                     if (pay.name.isBlank() || !pay.amount.money(pay.currency)) return invalid()
-                    if (pay.date > now()) a.notifyPermission()
+                    if (p.notify && pay.date > now()) a.notifyPermission()
                     d.copy(bills = d.bills.filterNot { it.id == pay.id } + pay)
                 }
             }
@@ -542,6 +531,7 @@ fun Ui.PlanEditor(page: Page) {
                 DateField(pay.date, "due") {
                     pay = pay.copy(date = it, anchor = 0, originalMonth = 0)
                 }
+                DeliveryStatus(reminderAccess(), pay.date)
                 Pick("repeat", pay.repeat, intervals, "repeat") { pay = pay.copy(repeat = it) }
                 Tx(t("billHint"), 14, c = sub)
             }

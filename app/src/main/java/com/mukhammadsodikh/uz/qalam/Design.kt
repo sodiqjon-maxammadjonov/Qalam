@@ -59,17 +59,37 @@ val corners = RoundedCornerShape(24.dp)
 val mid = RoundedCornerShape(16.dp)
 
 class Words(private val c: Context, lang: String) {
-    val locale = Locale.forLanguageTag(lang)
+    val language = initialLanguage(
+        if (lang == SYSTEM_LANGUAGE) c.resources.configuration.locales[0].language else lang
+    )
+    val locale = Locale.forLanguageTag(language)
 
     private fun read(code: String) =
         JSONObject(c.assets.open("i18n/$code.json").bufferedReader().use { it.readText() })
 
-    private val map = runCatching { read(lang) }.getOrElse { read("en") }
+    private val map = runCatching { read(language) }.getOrElse { read("en") }
 
     private val fallback by lazy { read("en") }
 
     operator fun invoke(key: String) =
         if (map.has(key)) map.getString(key) else fallback.optString(key, key)
+}
+
+internal fun formatAmount(n: BigDecimal, code: String, locale: Locale): String {
+    val f = NumberFormat.getNumberInstance(locale)
+    f.maximumFractionDigits = digits(code)
+    f.roundingMode = RoundingMode.HALF_UP
+    val symbol =
+        when (code) {
+            "EUR" -> "€"
+            "USD" -> "$"
+            "RUB" -> "₽"
+            "JPY" -> "¥"
+            "GBP" -> "£"
+            "INR" -> "₹"
+            else -> code
+        }
+    return f.format(n) + "\u00A0" + symbol
 }
 
 class Ui(
@@ -113,20 +133,7 @@ class Ui(
 
     fun fmt(n: BigDecimal, code: String = p.base, private: Boolean = true): String {
         if (private && p.hide) return "••••"
-        val f = NumberFormat.getNumberInstance(locale)
-        f.maximumFractionDigits = digits(code)
-        f.roundingMode = RoundingMode.HALF_UP
-        val symbol =
-            when (code) {
-                "EUR" -> "€"
-                "USD" -> "$"
-                "RUB" -> "₽"
-                "JPY" -> "¥"
-                "GBP" -> "£"
-                "INR" -> "₹"
-                else -> code
-            }
-        return f.format(n) + "\u00A0" + symbol
+        return formatAmount(n, code, locale)
     }
 
     fun cat(key: String) = if (key in categories) t(key) else key
@@ -316,11 +323,12 @@ fun Ui.Panel(
     color: Color = card,
     pad: Int = 16,
     gap: Int = 10,
+    paper: Boolean = false,
     click: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
-        press(m.fillMaxWidth().clip(corners).background(color), click).padding(pad.dp),
+        press(sheet(m.fillMaxWidth(), color, paper), click).padding(pad.dp),
         verticalArrangement = Arrangement.spacedBy(gap.dp),
         content = content,
     )
@@ -600,10 +608,10 @@ fun Ui.Pick(
                     Round("x", "close") { open = false }
                 }
                 if (values.size > 7) Field(query, "search") { query = it }
-                val filtered =
-                    values.filter {
-                        query == "" || label(it).contains(query, true) || it.contains(query, true)
-                    }
+                val term = query.trim()
+                val filtered = values.filter {
+                    term.isEmpty() || label(it).containsTerm(term) || it.contains(term, true)
+                }
                 LazyColumn(Modifier.weight(1f, false)) {
                     if (filtered.isEmpty()) item { Tx(t("nothing"), c = sub) }
                     items(filtered) { item ->

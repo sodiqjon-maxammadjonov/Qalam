@@ -111,7 +111,7 @@ private val grand =
     )
 private val service =
     Regex(
-        """(?:^|\s)(?:subtotal|sub.total|подытог|итого\s+скид|цена\s+за|кол-во|наименован|единиц|ооо\s|документ|торговый зал|номер смены|касса\b|организация|магазин\s*№|терминал|телефон|адр\.|адм\.|фискальн|промежут|скидк|сумма|оплат|безнал|налич|сдача|карт[аоы]|возврат|ндс|инн|зн\s|ккт|кассир|кассов|приход|чек|фд\s|фн\s|фпд|адрес|смена|итоговая\s+скидка|бонус|покупок|балл|спасибо|скидок|tax\b|vat\b|cash\b|payment|credit|visa|mastercard|change\b|card\b|discount|receipt|thank|tel\b|www\.|chek|soliq|naqd|qaytim|chegirma|qqs|karta|plastik)""",
+        """(?:^|\s)(?:subtotal|sub.total|подытог|итого\s+скид|цена\s+за|кол-во|наименован|единиц|ооо\s|документ|торговый зал|номер смены|касса(?![\p{L}\d_])|организация|магазин\s*№|терминал|телефон|адр\.|адм\.|фискальн|промежут|скидк|сумма|оплат|безнал|налич|сдача|карт[аоы]|возврат|ндс|инн|зн\s|ккт|кассир|кассов|приход|чек|фд\s|фн\s|фпд|адрес|смена|итоговая\s+скидка|бонус|покупок|балл|спасибо|скидок|tax\b|vat\b|cash\b|payment|credit|visa|mastercard|change\b|card\b|discount|receipt|thank|tel\b|www\.|chek|soliq|naqd|qaytim|chegirma|qqs|karta|plastik)""",
         RegexOption.IGNORE_CASE,
     )
 private val stamp = Regex("""(?:\d{1,4}[-./]\d{1,2}[-./]\d{2,4}|\d{1,2}:\d\d|https?://)""")
@@ -125,8 +125,9 @@ private val qty =
         """(\d{1,6}(?:[.,]\d{1,3})?)\s*(?:кг|шт\.?|pcs|kg)?\s*[xх×*@]\s*(\d{1,9}(?:[.,]\d{1,2})?)\s*""",
         RegexOption.IGNORE_CASE,
     )
+// Java 19+ uses ASCII word boundaries by default. Keep Cyrillic labels consistent with Android.
 private val discountLabel =
-    Regex("""^(?:скидка|сумма скидки|итого скидка|discount|chegirma)\b""", RegexOption.IGNORE_CASE)
+    Regex("""^(?:скидка|сумма скидки|итого скидка|discount|chegirma)(?![\p{L}\d_])""", RegexOption.IGNORE_CASE)
 private val itemIndex = Regex("""^\s*(?:№?\s*\d{1,3}[.)]\s*|\d{8,14}\s+)""")
 private val sep = Regex("""[ '’]""")
 
@@ -215,9 +216,9 @@ fun parseReceipt(text: String): ParsedReceipt {
     }
     val code =
         when {
-            Regex("""₽|\bруб\.?|\bRUB\b""", RegexOption.IGNORE_CASE).containsMatchIn(normalized) ->
+            Regex("""₽|(?<![\p{L}_])(?:руб|RUB)(?![\p{L}_])""", RegexOption.IGNORE_CASE).containsMatchIn(normalized) ->
                 "RUB"
-            Regex("""\bUZS\b|\bso.m\b|\bсум\b""", RegexOption.IGNORE_CASE)
+            Regex("""(?<![\p{L}_])(?:UZS|so[‘’ʻʼ'\x60]m|сум)(?![\p{L}_])""", RegexOption.IGNORE_CASE)
                 .containsMatchIn(normalized) -> "UZS"
             "€" in normalized || "EUR" in normalized -> "EUR"
             "USD" in normalized -> "USD"
