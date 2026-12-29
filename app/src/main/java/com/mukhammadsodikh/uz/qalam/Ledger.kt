@@ -9,7 +9,20 @@ import kotlinx.serialization.Serializable
 
 fun id() = UUID.randomUUID().toString()
 
+// Uzbek keyboards use several visually similar apostrophes. Never rewrite the saved text.
+private val apostrophe = Regex("[‘’ʻʼ'\\x60]")
+internal fun String.containsTerm(query: String): Boolean {
+    val term = query.trim()
+    if (contains(term, ignoreCase = true)) return true
+    if (!apostrophe.containsMatchIn(this) && !apostrophe.containsMatchIn(term)) return false
+    val simplified = term.replace(apostrophe, "")
+    return simplified.isNotBlank() && replace(apostrophe, "").contains(simplified, ignoreCase = true)
+}
+
 fun now() = System.currentTimeMillis()
+
+// Match the minute shown by the picker, even when it opens halfway through a minute.
+internal fun defaultReminder(at: Long): Long = Math.floorDiv(at, 60_000L) * 60_000L + 3_600_000L
 
 fun Long.local() = Instant.ofEpochMilli(this).atZone(ZoneId.systemDefault()).toLocalDateTime()
 
@@ -55,11 +68,12 @@ val categories =
         "gift",
     )
 val intervals = listOf("once", "dailyRepeat", "weekly", "monthly", "yearly")
+const val SYSTEM_LANGUAGE = "system"
 val languageNames =
     linkedMapOf(
-        "ru" to "Русский",
-        "uz" to "O‘zbekcha",
         "en" to "English",
+        "uz" to "O‘zbekcha",
+        "ru" to "Русский",
         "es" to "Español",
         "de" to "Deutsch",
         "fr" to "Français",
@@ -103,7 +117,7 @@ val currencyCodes by lazy {
 
 @Serializable
 data class Prefs(
-    val language: String = "en",
+    val language: String = SYSTEM_LANGUAGE,
     val theme: String = "system",
     val base: String = "EUR",
     val mode: String = "full",
@@ -166,7 +180,7 @@ data class Note(
         locked && q.isBlank() ||
             !locked &&
                 (listOf(title, body, folder, tags) + tasks.map { it.text }).any {
-                    it.contains(q.trim(), true)
+                    it.containsTerm(q)
                 }
 }
 
@@ -219,8 +233,8 @@ data class Entry(
         get() = if (type == INCOME) amount.num() else zero
 
     fun matches(q: String) =
-        receiptItems.any { it.name.contains(q.trim(), true) } ||
-            listOf(title, memo, amount, currency, person).any { it.contains(q.trim(), true) }
+        receiptItems.any { it.name.containsTerm(q) } ||
+            listOf(title, memo, amount, currency, person).any { it.containsTerm(q) }
 
     fun fraction(cat: String = ""): BigDecimal =
         when (cat) {
@@ -374,7 +388,10 @@ data class Ledger(
     fun post(e: Entry, billId: String = ""): Ledger =
         copy(
             entries = listOf(e) + entries.filterNot { it.id == e.id },
-            bills = bills.mapNotNull { if (it.id == billId) it.next() else it },
+            // Retrying a save or editing the same entry must not skip the next due period.
+            bills =
+                if (billId.isEmpty() || entries.any { it.id == e.id }) bills
+                else bills.mapNotNull { if (it.id == billId) it.next() else it },
             notes =
                 if (e.item.isBlank()) notes
                 else
@@ -408,6 +425,19 @@ data class Ledger(
 
     fun attachments() =
         (notes.flatMap { it.files } + entries.mapNotNull { it.receipt }).distinctBy { it.key }
+}
+
+internal data class NoteSpending(val total: BigDecimal, val missing: Boolean)
+
+internal fun Ledger.noteSpending(note: Note): NoteSpending {
+    var total = zero
+    var missing = false
+    for (entry in entries) {
+        if (entry.note != note.id || entry.cost.signum() == 0) continue
+        val factor = factor(entry, note.currency)
+        if (factor == null) missing = true else total += entry.cost * factor
+    }
+    return NoteSpending(total, missing)
 }
 
 data class Span(val start: Long, val end: Long) {
@@ -484,7 +514,7 @@ fun parseQuick(text: String, base: String, time: LocalDateTime = LocalDateTime.n
         )
     val expense =
         Regex(
-            """(?i)^(.+?)\s+([+−-]?)\s*([€£¥$₹₽]?)\s*(\d{1,15}(?:[.,]\d+)?)\s*([a-z]{3}|руб|so[‘’ʻ']m|[€£¥$₹₽])?$"""
+            """(?i)^(.+?)\s+([+−-]?)\s*([€£¥$₹₽]?)\s*(\d{1,15}(?:[.,]\d+)?)\s*([a-z]{3}|руб|so[‘’ʻʼ'\x60]m|[€£¥$₹₽])?$"""
         )
     for (line in
         text.split(Regex("""[;\n]|,(?!\d)""")).map { it.trim() }.filter { it.isNotEmpty() }) {

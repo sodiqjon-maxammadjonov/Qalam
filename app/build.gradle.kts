@@ -11,6 +11,7 @@ android {
     }
     defaultConfig {
         applicationId = "com.mukhammadsodikh.uz.qalam"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 26
         targetSdk = 37
         versionCode = providers.gradleProperty("sumoriCode").orNull?.toInt() ?: 5
@@ -59,6 +60,8 @@ dependencies {
     implementation(libs.mlkit.text)
     implementation(libs.tess.android)
     implementation(libs.zxing.core)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
     testImplementation(libs.junit)
     testImplementation(libs.json)
     testImplementation(libs.robolectric)

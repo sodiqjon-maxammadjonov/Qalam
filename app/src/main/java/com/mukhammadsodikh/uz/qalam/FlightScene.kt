@@ -16,6 +16,8 @@ internal class FlightScene(
     private val dp: Float,
     private val icon: IconFrame,
     font: Typeface,
+    private val night: Boolean = false,
+    private val systemNight: Boolean = night,
 ) {
     private val size = min(w, h)
     private val reach = hypot(w, h)
@@ -28,7 +30,7 @@ internal class FlightScene(
             textAlign = Paint.Align.CENTER
             textSize = minOf(dp * 36f, size * .105f)
             letterSpacing = -.043f
-            color = 0xff102c70.toInt()
+            color = if (night) 0xffeef3ff.toInt() else 0xff102c70.toInt()
         }
     private val sky =
         LinearGradient(
@@ -36,7 +38,8 @@ internal class FlightScene(
             0f,
             0f,
             h,
-            intArrayOf(0xffffe6c6.toInt(), 0xfffffaf1.toInt(), 0xffffe9cf.toInt()),
+            if (night) intArrayOf(0xff0d1526.toInt(), 0xff192b4d.toInt(), 0xff122653.toInt())
+            else intArrayOf(0xffffe6c6.toInt(), 0xfffffaf1.toInt(), 0xffffe9cf.toInt()),
             floatArrayOf(0f, .52f, 1f),
             Shader.TileMode.CLAMP,
         )
@@ -47,7 +50,9 @@ internal class FlightScene(
             ridge(.13f, .065f, .27f, .12f),
             ridge(.058f, .034f, .17f, .08f),
         )
-    private val tones = intArrayOf(0xffffd4a9.toInt(), 0xffb7c9fa.toInt(), 0xff6d8ded.toInt())
+    private val tones =
+        if (night) intArrayOf(0xff445e9a.toInt(), 0xff263f7c.toInt(), 0xff14213f.toInt())
+        else intArrayOf(0xffffd4a9.toInt(), 0xffb7c9fa.toInt(), 0xff6d8ded.toInt())
     private val fold = Path()
     private val seam = Path()
     private val body =
@@ -117,7 +122,7 @@ internal class FlightScene(
             openPaper(bx - unit * 9f, by + unit * 8f, opening)
             canvas.clipOutPath(seam)
         }
-        canvas.drawColor(0xfffff2d6.toInt())
+        canvas.drawColor(if (systemNight) 0xff0d1526.toInt() else 0xfffff2d6.toInt())
         if (rise > 0f) {
             color(0xffffffff.toInt(), rise)
             brush.shader = sky
@@ -158,14 +163,11 @@ internal class FlightScene(
         if (opening > 0f) {
             val amount = ease(opening, 0f, .04f) * (1f - ease(opening, .85f, 1f))
             rim(canvas, 0xff142346.toInt(), amount * .18f, 13f)
-            rim(canvas, 0xffffdab2.toInt(), amount, 8f)
-            rim(canvas, 0xfffffcf3.toInt(), amount, 4.5f)
+            rim(canvas, if (night) 0xff4569bb.toInt() else 0xffffdab2.toInt(), amount, 6f)
+            rim(canvas, if (night) 0xff96c2ff.toInt() else 0xfffffcf3.toInt(), amount, 2.5f)
         }
         val wing =
-            flap(t, .015f, .33f) * .57f +
-                flap(t, .33f, .585f) +
-                flap(t, .585f, .795f) * .85f +
-                flap(t, .795f, .987f) * .64f
+            flap(t, .065f, .455f) * .66f + flap(t, .455f, .89f)
         val angle = -6f * rise + 7f * dip - 15f * bow
         bird(canvas, bx, by, unit, wing, angle)
     }

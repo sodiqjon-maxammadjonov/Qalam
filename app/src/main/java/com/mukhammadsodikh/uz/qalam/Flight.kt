@@ -44,7 +44,7 @@ internal class SplashHandoff {
 
     suspend fun measure(host: View): IconFrame? {
         // Some launchers bypass the exit callback when there is no starting window.
-        withTimeoutOrNull(450L) { arrived.await() } ?: return null
+        withTimeoutOrNull(220L) { arrived.await() } ?: return null
         val icon = runCatching { provider?.iconView }.getOrNull() ?: return null
         if (icon.width <= 0 || icon.height <= 0) return null
         val bounds = RectF(0f, 0f, icon.width.toFloat(), icon.height.toFloat())
@@ -82,6 +82,12 @@ internal fun Flight(book: Book, handoff: SplashHandoff) {
     var finished by remember { mutableStateOf(false) }
     if (finished) return
     val host = LocalView.current
+    val systemNight = androidx.compose.foundation.isSystemInDarkTheme()
+    val night = when (book.p.theme) {
+        "dark" -> true
+        "light" -> false
+        else -> systemNight
+    }
     val progress = remember { Animatable(0f) }
     var frame by remember { mutableStateOf<IconFrame?>(null) }
     DisposableEffect(handoff) { onDispose { handoff.release() } }
@@ -101,7 +107,7 @@ internal fun Flight(book: Book, handoff: SplashHandoff) {
             if (!book.error && book.p.animate && ValueAnimator.areAnimatorsEnabled()) {
                 // Start after the dashboard has been laid out, not while decoding artwork.
                 withFrameNanos {}
-                progress.animateTo(1f, tween(2040, easing = LinearEasing))
+                progress.animateTo(1f, tween(980, easing = LinearEasing))
             }
         } finally {
             handoff.release()
@@ -132,6 +138,8 @@ internal fun Flight(book: Book, handoff: SplashHandoff) {
                         density,
                         initial,
                         host.resources.getFont(R.font.manrope_bold),
+                        night = night,
+                        systemNight = systemNight,
                     )
                 onDrawBehind { scene.draw(drawContext.canvas.nativeCanvas, progress.value) }
             }

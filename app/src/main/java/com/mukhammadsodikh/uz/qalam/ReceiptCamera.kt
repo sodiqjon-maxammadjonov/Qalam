@@ -108,7 +108,7 @@ fun Ui.ReceiptCamera(
         scope.launch {
             try {
                 val (file, parsed) =
-                    a.scanReceipt(uri, p.language, currency) { snapshot = it.asImageBitmap() }
+                    a.scanReceipt(uri, t.language, currency) { snapshot = it.asImageBitmap() }
                 ensureActive()
                 result(file, parsed)
             } catch (e: CancellationException) {

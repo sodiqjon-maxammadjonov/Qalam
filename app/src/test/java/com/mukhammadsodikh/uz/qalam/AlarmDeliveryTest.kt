@@ -1,0 +1,80 @@
+package com.mukhammadsodikh.uz.qalam
+
+import android.app.AlarmManager
+import android.app.NotificationManager
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowAlarmManager
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = SumoriApp::class)
+class AlarmDeliveryTest {
+    @Test
+    fun exactAccessReplacesTheFallbackAndDisablingCancelsIt() {
+        val app = RuntimeEnvironment.getApplication() as SumoriApp
+        val alarms = shadowOf(app.getSystemService(AlarmManager::class.java))
+        val first = now() + 3_600_000L
+        val second = first + 3_600_000L
+        val data = Ledger(notes = listOf(Note(reminder = second), Note(reminder = first)))
+        fun scheduled() = alarms.scheduledAlarms.filter { it.triggerAtMs in setOf(first, second) }
+
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
+        schedule(app, data)
+        val fallback = scheduled().single()
+        assertTrue(fallback.isAllowWhileIdle)
+        assertEquals(first, fallback.triggerAtMs)
+        assertNotEquals(0L, fallback.windowLengthMs)
+
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        schedule(app, data)
+        assertEquals(0L, scheduled().single().windowLengthMs)
+        schedule(app, data.copy(notes = data.notes.take(1)))
+        assertEquals(second, scheduled().single().triggerAtMs)
+        schedule(app, data.copy(prefs = Prefs(notify = false)))
+        assertTrue(scheduled().isEmpty())
+    }
+
+    @Test
+    fun denialKeepsInboxAndRegrantDoesNotReplayReadItems() {
+        val app = RuntimeEnvironment.getApplication() as SumoriApp
+        val manager = app.getSystemService(NotificationManager::class.java)
+        val at = now() - 3_000
+        val data = Ledger(notes = listOf(Note(reminder = at), Note(reminder = at - 5_000)))
+        shadowOf(manager).setNotificationsEnabled(false)
+        schedule(app, data)
+        val rows = app.inbox.rows.value
+        assertEquals(2, rows.size)
+        assertTrue(manager.activeNotifications.isEmpty())
+        app.inbox.markRead(rows.last().item.key)
+        shadowOf(manager).setNotificationsEnabled(true)
+        schedule(app, data)
+        assertEquals(rows.first().item.key, manager.activeNotifications.single().tag)
+        schedule(app, data)
+        assertEquals(1, manager.activeNotifications.size)
+        schedule(app, data.copy(prefs = Prefs(secure = true)))
+        assertTrue(manager.activeNotifications.isEmpty())
+    }
+
+    @Test
+    fun expandedChecklistOnlyListsOpenTasksAndRedactsThePublicVersion() {
+        val app = RuntimeEnvironment.getApplication() as SumoriApp
+        val manager = app.getSystemService(NotificationManager::class.java)
+        shadowOf(manager).setNotificationsEnabled(true)
+        val note = Note(
+            title = "Xaridlar",
+            reminder = now() - 3_000,
+            tasks = listOf(Item(text = "Sut", checked = true), Item(text = "Non")),
+        )
+        schedule(app, Ledger(notes = listOf(note), prefs = Prefs(language = "uz")))
+        val posted = manager.activeNotifications.single().notification
+        val lines = posted.extras.getCharSequenceArray(android.app.Notification.EXTRA_TEXT_LINES)!!
+        assertEquals("☐  Non", lines.single().toString())
+        assertFalse(posted.publicVersion.extras.containsKey(android.app.Notification.EXTRA_TEXT_LINES))
+        assertEquals("Sumori", posted.publicVersion.extras.getString(android.app.Notification.EXTRA_TITLE))
+    }
+}

@@ -58,6 +58,9 @@ class LedgerTest {
         val bill = Bill(amount = "2.10", date = time)
         val b = book.copy(bills = listOf(bill)).post(tx, bill.id)
         assertEquals(2, b.bills.single().date.local().monthValue)
+        assertEquals(b, b.post(tx, bill.id))
+        assertEquals(b.bills, b.post(tx.copy(amount = "2.11"), bill.id).bills)
+        assertEquals(3, b.post(tx.copy(id = id()), bill.id).bills.single().date.local().monthValue)
         assertEquals(1, b.entries.size)
     }
 

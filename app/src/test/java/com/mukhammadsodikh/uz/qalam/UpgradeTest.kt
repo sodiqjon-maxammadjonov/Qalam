@@ -103,4 +103,27 @@ class UpgradeTest {
         assertEquals("300", receipt.total)
         assertTrue(receipt.matches(receipt.total))
     }
+
+    @Test
+    fun currencyAndDiscountLabelsUseUnicodeBoundaries() {
+        val rubles = parseReceipt("Сыр 250,00\nСКИДКА: -10,00\nИТОГО 240,00 руб.")
+        assertEquals("RUB", rubles.currency)
+        assertEquals("10", rubles.discount)
+        assertTrue(rubles.matches("240"))
+        val sums = parseReceipt("Olma 2 x 5000\nCHEGIRMA -1000\nJAMI 9000 сум")
+        assertEquals("UZS", sums.currency)
+        assertTrue(sums.matches("9000"))
+        assertEquals("UZS", parseReceipt("Jami 7000 soʼm").currency)
+        assertEquals("", parseReceipt("Рубашка 200\nСумка 160\nИтого 360").currency)
+    }
+
+    @Test
+    fun uzbekSearchAndQuickEntryWorkWithDifferentKeyboards() {
+        val note = Note(title = "Yo‘l xarajatlari")
+        assertTrue(note.matches("YO'L"))
+        assertTrue(note.matches("yol"))
+        assertFalse(note.copy(locked = true).matches("Yoʻl"))
+        assertTrue(Entry(memo = "Toʼlov").matches("to‘lov"))
+        assertEquals("UZS", parseQuick("Non 7000 soʼm", "USD").entries.single().currency)
+    }
 }
