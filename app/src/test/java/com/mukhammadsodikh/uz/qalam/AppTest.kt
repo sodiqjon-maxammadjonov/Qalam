@@ -207,7 +207,7 @@ class AppTest {
     }
 
     @Test
-    fun notificationCenterAndPaperList() {
+    fun notificationCenterAndChecklist() {
         loaded()
         val at = now()
         val list = Note(
@@ -259,6 +259,23 @@ class AppTest {
             b.pref(b.p.copy(theme = "dark"))
         }
         shot("checklist-dark")
+        compose.onAllNodesWithContentDescription("Xarajatni yozish")[2].performClick()
+        compose.runOnIdle {
+            assertEquals("entry", b.page.key)
+            assertEquals(list.tasks[2].id, b.page.seed?.item)
+            assertEquals("25000", b.page.seed?.amount)
+            assertEquals("UZS", b.page.seed?.currency)
+            assertTrue(b.data.entries.isEmpty())
+        }
+        compose.onNodeWithContentDescription("Saqlash").performClick()
+        compose.runOnIdle {
+            assertEquals(list.id, b.data.entries.single().note)
+            assertTrue(b.data.note(list.id)!!.tasks[2].checked)
+        }
+        compose.onNodeWithContentDescription("To‘landi").performClick()
+        compose.runOnIdle {
+            assertEquals(b.data.entries.single().id, b.page.seed?.id)
+        }
     }
 
     @Test
@@ -318,18 +335,47 @@ class AppTest {
     }
 
     @Test
+    @Config(qualifiers = "w320dp-h568dp-hdpi")
+    fun longChecklistCanBeReadAndEditedAtLargeFontSize() {
+        loaded()
+        val note = Note(title = "Ремонт", tasks = List(1_000) { Item(text = "Пункт $it") })
+        compose.runOnIdle {
+            b.commit(Ledger(ready = true, notes = listOf(note),
+                prefs = Prefs(language = "ru", theme = "dark", mode = "notebook", scale = 1.3f)))
+            b.go("read", note.id)
+        }
+        compose.onNodeWithText("Пункт 999").assertDoesNotExist()
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(1001)
+        compose.onNodeWithText("Пункт 999").performClick()
+        compose.runOnIdle { assertTrue(b.data.notes.single().tasks.last().checked) }
+        compose.onNodeWithContentDescription("Изменить").performClick()
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(1000)
+        compose.onNodeWithText("Пункт 999").performTextReplacement("Последний пункт")
+        compose.onNodeWithContentDescription("Сохранить").performClick()
+        compose.runOnIdle {
+            val tasks = b.data.notes.single().tasks
+            assertEquals(1_000, tasks.size)
+            assertEquals("Последний пункт", tasks.last().text)
+            assertTrue(tasks.last().checked)
+            assertEquals(note.tasks.first(), tasks.first())
+        }
+    }
+
+    @Test
     fun shortCardsDoNotWaitForTheirTallNeighbor() {
         loaded()
         val at = now()
         val sample = listOf(
-            Note(title = "На сегодня", pinned = true,
+            Note(title = "Планы на неделю", pinned = true,
+                body = "Главное — завершить важные задачи и оставить время для отдыха.",
+                folder = "Личное", tags = "планы, неделя", reminder = at + 3_600_000,
                 tasks = listOf(Item(text = "Подвести итоги месяца", checked = true),
-                    Item(text = "Подготовить презентацию"))),
+                    Item(text = "Подготовить презентацию"), Item(text = "Запланировать январь"))),
             Note(title = "Идеи для нового проекта", pinned = true, cover = 1,
                 body = "Минималистичный интерфейс, понятная навигация и полезные функции.",
                 tasks = listOf(Item(text = "Собрать референсы", checked = true),
                     Item(text = "Сделать прототип"))),
-            Note(title = "Нн", cover = 1),
+            Note(title = "Идея"),
             Note(title = "Книги на январь", cover = 5, body = "Выделить время на чтение."),
             Note(title = "Покупки к Новому году", cover = 2,
                 tasks = listOf(Item(text = "Мандарины"), Item(text = "Подарки"))),
@@ -340,6 +386,7 @@ class AppTest {
             b.root("notes")
         }
         shot("notes-staggered")
+        compose.onNodeWithText("1/3").assertExists()
         fun bounds(title: String) = compose.onNodeWithText(title).fetchSemanticsNode().boundsInRoot
         val tall = bounds(sample[1].title)
         val short = bounds(sample[2].title)
@@ -348,6 +395,18 @@ class AppTest {
         assertTrue("Cards must not overlap", next.top >= short.bottom)
         assertEquals(short.left, next.left, 1f)
         compose.onNodeWithText(sample[3].title).performClick()
-        compose.runOnIdle { assertEquals(sample[3].id, b.page.ref) }
+        compose.runOnIdle {
+            assertEquals(sample[3].id, b.page.ref)
+            b.back()
+            b.go("read", sample[0].id)
+        }
+        shot("note-dark-ru")
+        compose.onNodeWithText("1 / 3").assertExists()
+        compose.onNodeWithText("Запланировать январь").performClick()
+        compose.onNodeWithText("2 / 3").assertExists()
+        compose.runOnIdle {
+            assertTrue(b.data.note(sample[0].id)!!.tasks.last().checked)
+            assertTrue(b.data.entries.isEmpty())
+        }
     }
 }

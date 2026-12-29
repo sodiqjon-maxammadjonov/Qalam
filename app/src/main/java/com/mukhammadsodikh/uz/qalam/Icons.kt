@@ -45,6 +45,8 @@ internal val glyphs =
         "tags" to R.drawable.ic_tags,
         "paperclip" to R.drawable.ic_paperclip,
         "palette" to R.drawable.ic_palette,
+        "flash" to R.drawable.ic_flash,
+        "flashoff" to R.drawable.ic_flash_off,
         "image" to R.drawable.ic_image,
         "mic" to R.drawable.ic_mic,
         "audiolines" to R.drawable.ic_audiolines,

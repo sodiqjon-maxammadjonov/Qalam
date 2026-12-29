@@ -57,11 +57,13 @@ fun Ui.Stats() {
             "income" -> e.earning
             else -> e.cost
         }
-    val total = list.sumOf { number(it) * (d.factor(it) ?: zero) }
+    val total = remember(d, span, metric) { list.sumOf { number(it) * (d.factor(it) ?: zero) } }
     val previousList = remember(d, previous) { d.transactions(previous) }
-    val prev = previousList.sumOf { number(it) * (d.factor(it) ?: zero) }
-    val incomplete = (list.asSequence() + previousList.asSequence()).any {
-        number(it).signum() != 0 && d.factor(it) == null
+    val prev = remember(d, previous, metric) { previousList.sumOf { number(it) * (d.factor(it) ?: zero) } }
+    val incomplete = remember(d, span, previous, metric) {
+        (list.asSequence() + previousList.asSequence()).any {
+            number(it).signum() != 0 && d.factor(it) == null
+        }
     }
     val diff = total - prev
     val entries =
@@ -91,6 +93,7 @@ fun Ui.Stats() {
             }
             amounts.entries.sortedByDescending { it.value }
         }
+    val groupedTotal = remember(entries) { entries.sumOf { it.value } }
     val rangeTitle =
         when (period) {
             "month" -> month(current)
@@ -176,7 +179,7 @@ fun Ui.Stats() {
                         }
                     }
                     if (group != "byCurrency")
-                        Meter(ratio(row.value, entries.sumOf { it.value }), palette[i % 6])
+                        Meter(ratio(row.value, groupedTotal), palette[i % 6])
                 }
             }
         }

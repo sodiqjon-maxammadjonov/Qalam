@@ -177,7 +177,7 @@ data class Note(
         get() = tasks.sumOf { it.price.num() }
 
     fun matches(q: String) =
-        locked && q.isBlank() ||
+        q.isBlank() ||
             !locked &&
                 (listOf(title, body, folder, tags) + tasks.map { it.text }).any {
                     it.containsTerm(q)
@@ -233,7 +233,7 @@ data class Entry(
         get() = if (type == INCOME) amount.num() else zero
 
     fun matches(q: String) =
-        receiptItems.any { it.name.containsTerm(q) } ||
+        q.isBlank() || receiptItems.any { it.name.containsTerm(q) } ||
             listOf(title, memo, amount, currency, person).any { it.containsTerm(q) }
 
     fun fraction(cat: String = ""): BigDecimal =
@@ -315,9 +315,19 @@ data class Ledger(
     val rates: Map<String, String> = emptyMap(),
     val ratesDate: String = "",
 ) {
-    fun account(key: String) = accounts.find { it.id == key }
+    // Derived indexes belong to this immutable snapshot and are never serialized.
+    private val accountsById by lazy { accounts.associateBy { it.id } }
+    private val notesById by lazy { notes.associateBy { it.id } }
+    private val linked by lazy {
+        entries.asSequence().filter { it.note.isNotEmpty() }.groupBy { it.note }
+    }
+    private val accountChanges by lazy { accountChanges(entries) }
 
-    fun note(key: String) = notes.find { it.id == key }
+    fun account(key: String) = accountsById[key]
+
+    fun note(key: String) = notesById[key]
+
+    fun linkedEntries(noteId: String): List<Entry> = linked[noteId].orEmpty()
 
     fun rate(code: String, target: String = prefs.base): BigDecimal? {
         if (code == target) return one
@@ -333,17 +343,7 @@ data class Ledger(
             else -> rate(e.currency, target)
         }
 
-    fun balance(a: Account): BigDecimal =
-        a.opening.num() +
-            entries.sumOf {
-                when (a.id) {
-                    it.account ->
-                        if (it.type == INCOME) it.amount.num()
-                        else -(it.amount.num() + it.fee.num())
-                    it.to -> it.received.num()
-                    else -> zero
-                }
-            }
+    fun balance(a: Account): BigDecimal = a.opening.num() + (accountChanges[a.id] ?: zero)
 
     fun totals(): Map<String, BigDecimal> =
         accounts
@@ -353,10 +353,7 @@ data class Ledger(
 
     fun transactions(span: Span) = entries.filter { it.date in span.start until span.end }
 
-    fun spent(b: Budget, today: LocalDate): BigDecimal =
-        transactions(span(b.period, today, prefs.sunday)).sumOf {
-            it.fraction(b.category) * (factor(it, b.currency) ?: zero)
-        }
+    fun spent(b: Budget, today: LocalDate): BigDecimal = budgetUsage(b, today).total
 
     fun allowance(today: LocalDate): BigDecimal? {
         val b =
@@ -364,8 +361,9 @@ data class Ledger(
                 it.period == "month" && it.category.isBlank() && it.currency == prefs.base
             } ?: return null
         val month = span("month", today)
-        if (transactions(month).any { it.cost > zero && factor(it) == null }) return null
-        var available = b.limit.num() - spent(b, today)
+        val usage = budgetUsage(b, today)
+        if (usage.missing) return null
+        var available = b.limit.num() - usage.total
         for (bill in bills) {
             var next: Bill? = bill
             var count = 0
@@ -425,19 +423,6 @@ data class Ledger(
 
     fun attachments() =
         (notes.flatMap { it.files } + entries.mapNotNull { it.receipt }).distinctBy { it.key }
-}
-
-internal data class NoteSpending(val total: BigDecimal, val missing: Boolean)
-
-internal fun Ledger.noteSpending(note: Note): NoteSpending {
-    var total = zero
-    var missing = false
-    for (entry in entries) {
-        if (entry.note != note.id || entry.cost.signum() == 0) continue
-        val factor = factor(entry, note.currency)
-        if (factor == null) missing = true else total += entry.cost * factor
-    }
-    return NoteSpending(total, missing)
 }
 
 data class Span(val start: Long, val end: Long) {

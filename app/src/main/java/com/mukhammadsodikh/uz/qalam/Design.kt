@@ -46,7 +46,7 @@ val leaf = Color(0xFF09856B)
 val orange = Color(0xFFDB582C)
 val purple = Color(0xFF7956D9)
 val palette = listOf(blue, orange, leaf, purple, Color(0xFFBB7500), Color(0xFF357CA4))
-val papers =
+val noteColors =
     listOf(
         Color(0xFFFFF1C7),
         Color(0xFFDBF5EA),
@@ -199,7 +199,7 @@ fun Art(which: Int, mod: Modifier) {
                     coverArt(context.applicationContext, resource)
                 }
         }
-        Spacer(mod.background(if (which == 3) ink else papers[0]))
+        Spacer(mod.background(if (which == 3) ink else noteColors[0]))
         return
     }
     val count =
@@ -323,12 +323,13 @@ fun Ui.Panel(
     color: Color = card,
     pad: Int = 16,
     gap: Int = 10,
-    paper: Boolean = false,
     click: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val surface = m.fillMaxWidth().clip(corners).background(color)
+    val outlined = if (p.contrast) surface.border(1.dp, sub.copy(.48f), corners) else surface
     Column(
-        press(sheet(m.fillMaxWidth(), color, paper), click).padding(pad.dp),
+        press(outlined, click).padding(pad.dp),
         verticalArrangement = Arrangement.spacedBy(gap.dp),
         content = content,
     )
@@ -548,7 +549,7 @@ fun Ui.Confirm(question: String, yes: String = "confirm", dismiss: () -> Unit, a
 }
 
 @Composable
-fun Ui.Form(
+internal fun Ui.FormFrame(
     title: String,
     dirty: Boolean,
     save: (() -> Unit)? = null,
@@ -577,6 +578,19 @@ fun Ui.Form(
             if (remove != null) Round("trash2", "delete", warm) { query = "deleteSure" }
             if (save != null) Round("check", "save", Color.White, accent, save)
         }
+        content()
+    }
+}
+
+@Composable
+fun Ui.Form(
+    title: String,
+    dirty: Boolean,
+    save: (() -> Unit)? = null,
+    remove: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    FormFrame(title, dirty, save, remove) {
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(13.dp),
@@ -715,7 +729,7 @@ fun Ui.DateField(value: Long, key: String = "date", time: Boolean = true, change
 }
 
 @Composable
-fun Ui.Meter(value: Float, color: Color = link) {
+fun Ui.Meter(value: Float, color: Color = link, thickness: Int = 9) {
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
     val fill by
@@ -726,7 +740,7 @@ fun Ui.Meter(value: Float, color: Color = link) {
         )
     val track = sub.copy(.14f)
     val motion = p.animate
-    Canvas(Modifier.fillMaxWidth().height(9.dp)) {
+    Canvas(Modifier.fillMaxWidth().height(thickness.dp)) {
         val fraction = (if (motion) fill else value).coerceIn(0f, 1f)
         val width = size.width * fraction
         val radius = androidx.compose.ui.geometry.CornerRadius(size.height * .5f)

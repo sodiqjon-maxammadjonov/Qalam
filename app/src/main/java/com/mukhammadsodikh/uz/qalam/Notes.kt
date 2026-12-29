@@ -7,10 +7,9 @@ import android.provider.OpenableColumns
 import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.staggeredgrid.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
@@ -104,7 +103,10 @@ fun Ui.AttachmentRow(file: Attachment, remove: (() -> Unit)? = null) {
                             .getOrNull()
                     }
         }
-    Panel(pad = 12, click = { viewFile(file) }) {
+    Column(
+        press(Modifier.fillMaxWidth().clip(mid)) { viewFile(file) }.padding(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         image?.let {
             Image(
                 it,
@@ -168,7 +170,7 @@ fun Ui.NoteRow(n: Note) {
         else
             Badge(
                 if (n.locked) "lock" else if (n.tasks.isEmpty()) "notebooktext" else "listchecks",
-                palette[n.color % 6],
+                palette.getOrElse(n.color) { link },
                 45,
             )
         Column(Modifier.weight(1f)) {
@@ -189,25 +191,28 @@ fun Ui.NoteRow(n: Note) {
                 c = sub,
                 lines = 1,
             )
-            if (!n.locked && n.plan > zero && p.mode != "notebook")
-                Tx(fmt(n.plan, n.currency), 13, true, link)
+            if (!n.locked && p.mode != "notebook") {
+                val plan = remember(n.tasks) { n.plan }
+                if (plan > zero) Tx(fmt(plan, n.currency), 13, true, link)
+            }
         }
         if (n.pinned) Glyph("pin", link, 16)
         Glyph("chevronright", sub, 18)
     }
 }
 
+internal fun List<Note>.folders(): List<String> =
+    asSequence().filterNot { it.locked }.map { it.folder }.filter { it.isNotBlank() }.distinct().toList()
+
 @Composable
 fun Ui.Notes() {
     var filter by rememberSaveable { mutableStateOf("all") }
     var folder by rememberSaveable { mutableStateOf("") }
     var detail by rememberSaveable { mutableStateOf(false) }
-    val folders =
-        remember(d.notes) {
-            d.notes.filterNot { it.locked }.map { it.folder }.filter { it.isNotBlank() }.distinct()
-        }
+    val folders = remember(d.notes) { d.notes.folders() }
+    val linked = if (filter == "linked") d.entries else null
     val result =
-        remember(d, filter, folder) {
+        remember(d.notes, linked, filter, folder, p.sort, t) {
             val sorted =
                 d.notes.filter { n ->
                     (folder.isBlank() || !n.locked && n.folder == folder) &&
@@ -218,7 +223,7 @@ fun Ui.Notes() {
                             "linked" ->
                                 n.active &&
                                     !n.locked &&
-                                    (n.plan > zero || d.entries.any { it.note == n.id })
+                                    (n.plan > zero || d.linkedEntries(n.id).isNotEmpty())
                             "pinned" -> n.active && n.pinned
                             else -> n.active
                         }
@@ -273,9 +278,11 @@ fun Ui.Notes() {
                 }
             if (folders.isNotEmpty())
                 item(key = "folders", span = full) {
-                    Line(Modifier.horizontalScroll(rememberScrollState())) {
-                        (listOf("") + folders).forEach { f ->
-                            Chip(f.ifBlank { t("all") }, f == folder, "folder") { folder = f }
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        item(key = "") { Chip(t("all"), folder.isEmpty(), "folder") { folder = "" } }
+                        items(folders.size, key = { folders[it] }) { index ->
+                            val name = folders[index]
+                            Chip(name, name == folder, "folder") { folder = name }
                         }
                     }
                 }
@@ -290,31 +297,32 @@ fun Ui.Notes() {
                         go("write")
                     }
                 }
-            if (lead != null) item(key = "note-" + lead.id, span = full) { Paper(lead, true) }
+            if (lead != null) item(key = "note-" + lead.id, span = full) { NoteCard(lead, true) }
             items(
                 count = result.size - start,
                 key = { "note-" + result[it + start].id },
                 contentType = { "note" },
             ) { index ->
-                Paper(result[index + start], false)
+                NoteCard(result[index + start], false)
             }
         }
     }
 }
 
 @Composable
-fun Ui.Paper(n: Note, featured: Boolean) {
+private fun Ui.NoteCard(n: Note, featured: Boolean) {
     val lock = n.locked
-    val bgPaper =
-        if (n.cover != 0 || featured) card
-        else if (dark) blend(papers[n.color], card, .86f) else papers[n.color]
-    val fold = if (n.cover == 0) Modifier.foldedCorner(bgPaper) else Modifier
-    Panel(m = fold, color = bgPaper, pad = 0, gap = 0, paper = true, click = { open(n) }) {
+    val swatch = noteColors.getOrElse(n.color) { card }
+    val surface = when {
+        n.cover > 0 || lock -> card
+        dark -> blend(card, swatch, .055f)
+        else -> blend(card, swatch, .60f)
+    }
+    Panel(color = surface, pad = 0, gap = 0, click = { open(n) }) {
         if (n.cover > 0 && !lock)
             Art(n.cover, Modifier.fillMaxWidth().height(if (featured) 125.dp else 91.dp))
         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Line(Modifier.padding(end = if (n.cover == 0) 17.dp else 0.dp), gap = 6) {
-                if (n.pinned || lock) Glyph(if (lock) "lock" else "pin", link, 16)
+            Line(gap = 6) {
                 Tx(
                     if (lock) t("lockedNote") else label(n),
                     if (featured) 19 else 16,
@@ -322,17 +330,19 @@ fun Ui.Paper(n: Note, featured: Boolean) {
                     m = Modifier.weight(1f),
                     lines = 3,
                 )
+                if (!lock && n.active && n.reminder > 0) Glyph("bell", warm, 16, t("reminder"))
+                if (n.pinned || lock) Glyph(if (lock) "lock" else "pin", link, 16)
             }
             if (!lock) {
                 if (n.body.isNotBlank() && n.title.isNotBlank()) Tx(n.body, 14, c = sub, lines = 3)
                 n.tasks.take(if (featured) 2 else 4).forEach { item ->
                     Line(gap = 6) {
                         Glyph(
-                            if (item.checked) "circlecheck" else "square",
-                            if (item.checked) link else sub,
+                            if (item.checked) "circlecheck" else "circle",
+                            if (item.checked) good else sub,
                             16,
                         )
-                        Tx(item.text, 13, lines = 2)
+                        Tx(item.text, 13, c = if (item.checked) sub else fg, lines = 2)
                     }
                 }
                 if (n.files.isNotEmpty())
@@ -340,162 +350,26 @@ fun Ui.Paper(n: Note, featured: Boolean) {
                         Glyph("paperclip", link, 16)
                         Tx(n.files.first().name, 12, c = sub, lines = 1)
                     }
-                if (n.plan > zero && p.mode != "notebook") {
+                val plan = remember(n.tasks, p.mode) { if (p.mode == "notebook") zero else n.plan }
+                if (plan > zero) {
                     val summary = remember(d, n) { d.noteSpending(n) }
-                    Meter(ratio(summary.total, n.plan))
-                    Tx(fmt(summary.total, n.currency) + " / " + fmt(n.plan, n.currency), 13, true, link)
+                    Meter(ratio(summary.total, plan), thickness = 5)
+                    Tx(fmt(summary.total, n.currency) + " / " + fmt(plan, n.currency), 13, true, link)
                     if (summary.missing) Missing()
                 }
-                Tx(
-                    listOf(n.folder, date(n.updated, "d MMM"))
-                        .filter { it.isNotBlank() }
-                        .joinToString(" · "),
-                    12,
-                    c = sub,
-                    lines = 1,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun Ui.Write(page: Page) {
-    val initial = remember {
-        d.note(page.ref)
-            ?: Note(
-                currency = p.base,
-                cover = if (page.ref == "list") 0 else 1,
-                tasks = if (page.ref == "list") listOf(Item()) else emptyList(),
-            )
-    }
-    var n by editState(page, "note", initial)
-    val gallery =
-        rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-            b.handoff = false
-            if (uri != null)
-                b.work({ importFile(a, uri) }, "attachHint") { n = n.copy(files = n.files + it) }
-        }
-    val media =
-        rememberLauncherForActivityResult(DocumentPicker()) { uri ->
-            b.handoff = false
-            if (uri != null)
-                b.work({ importFile(a, uri) }, "attachHint") { n = n.copy(files = n.files + it) }
-        }
-    fun save() {
-        if (b.page != page) return
-        val tasks = n.tasks.filter { it.text.isNotBlank() || it.price.isNotBlank() }
-        when {
-            n.title.isBlank() && n.body.isBlank() && tasks.isEmpty() && n.files.isEmpty() ->
-                invalid()
-            tasks.any {
-                it.text.isBlank() || it.price.isNotBlank() && !it.price.money(n.currency)
-            } -> invalid()
-            n.reminder != initial.reminder && n.reminder > 0 && n.reminder <= now() ->
-                b.notice = "future"
-            else -> {
-                if (p.notify && n.reminder > now() && n.reminder != initial.reminder) a.notifyPermission()
-                if (n.locked) b.decoded = n.id
-                b.put(
-                    n.copy(
-                        tasks = tasks,
-                        title = n.title.trim(),
-                        folder = n.folder.trim(),
-                        updated = now(),
+                Line(gap = 5) {
+                    Tx(
+                        listOf(n.folder, date(n.updated, "d MMM"))
+                            .filter { it.isNotBlank() }
+                            .joinToString(" · "),
+                        12, c = sub, m = Modifier.weight(1f), lines = 1,
                     )
-                )
-                b.finishEditor()
-            }
-        }
-    }
-    Form(if (d.note(n.id) == null) "newNote" else "edit", n != initial, ::save) {
-        if (n.cover > 0) Art(n.cover, Modifier.fillMaxWidth().height(137.dp).clip(corners))
-        Field(n.title, "title") { n = n.copy(title = it) }
-        Field(n.body, "text", lines = 4) { n = n.copy(body = it) }
-        Tx(t("notesHint"), 13, c = sub)
-        Dictate { n = n.copy(body = (n.body + " " + it).trim()) }
-        if (n.tasks.isNotEmpty()) {
-            Section("list")
-            if (p.mode != "notebook") CurrencyField(n.currency) { n = n.copy(currency = it) }
-        }
-        n.tasks.forEach { item ->
-            key(item.id) {
-                fun replace(new: Item) {
-                    n = n.copy(tasks = n.tasks.map { if (it.id == item.id) new else it })
-                }
-                Panel(pad = 9, gap = 5) {
-                    Line(gap = 3) {
-                        Checkbox(item.checked, { replace(item.copy(checked = it)) })
-                        Field(item.text, "task", Modifier.weight(1f)) {
-                            replace(item.copy(text = it))
-                        }
-                        Round("x", "remove") { n = n.copy(tasks = n.tasks - item) }
+                    if (n.tasks.isNotEmpty()) {
+                        val done = remember(n.tasks) { n.tasks.count { it.checked } }
+                        Tx("$done/${n.tasks.size}", 12, true, if (done > 0) good else sub, lines = 1)
                     }
-                    if (p.mode != "notebook")
-                        Field(item.price, t("price") + " · " + n.currency, decimal = true) {
-                            replace(item.copy(price = it))
-                        }
                 }
             }
-        }
-        Action("addTask", "plus", secondary = true) { n = n.copy(tasks = n.tasks + Item()) }
-        n.files.forEach { file -> AttachmentRow(file) { n = n.copy(files = n.files - file) } }
-        Action("gallery", "image", secondary = true) {
-            b.handoff = true
-            runCatching { gallery.launch(imageRequest()) }
-                .onFailure {
-                    b.handoff = false
-                    b.notice = "error"
-                }
-        }
-        Action("attachment", "paperclip", secondary = true) {
-            b.handoff = true
-            runCatching { media.launch(arrayOf("application/*", "audio/*", "text/*", "video/*")) }
-                .onFailure {
-                    b.handoff = false
-                    b.notice = "error"
-                }
-        }
-        Tx(t("attachHint"), 12, c = sub)
-        Field(n.folder, "folder") { n = n.copy(folder = it) }
-        val folders =
-            d.notes.filterNot { it.locked }.map { it.folder }.filter { it != "" }.distinct()
-        if (folders.isNotEmpty()) Tabs(folders, n.folder, { it }) { n = n.copy(folder = it) }
-        Field(n.tags, "tags") { n = n.copy(tags = it) }
-        Panel {
-            Toggle("pin", n.pinned) { n = n.copy(pinned = it) }
-            Toggle("noteLock", n.locked) { v ->
-                a.verify(t) {
-                    n = n.copy(locked = v)
-                    if (v) b.decoded = n.id
-                }
-            }
-            Toggle("reminder", n.reminder > 0) {
-                n = n.copy(reminder = if (it) defaultReminder(now()) else 0)
-            }
-        }
-        if (n.reminder > 0) {
-            DateField(n.reminder) { n = n.copy(reminder = it) }
-            DeliveryStatus(reminderAccess(), n.reminder)
-        }
-        Section("cover")
-        Line(Modifier.horizontalScroll(rememberScrollState())) {
-            Chip(t("none"), n.cover == 0) { n = n.copy(cover = 0) }
-            for (i in 1..5) Art(
-                i,
-                Modifier.size(104.dp, 64.dp)
-                    .clip(mid)
-                    .clickable { n = n.copy(cover = i) }
-                    .border(
-                        if (n.cover == i) 3.dp else 0.dp,
-                        if (n.cover == i) link else Color.Transparent,
-                        mid,
-                    ),
-            )
-        }
-        if (n.cover == 0) {
-            Section("color")
-            Swatches(papers, n.color) { n = n.copy(color = it) }
         }
     }
 }
@@ -544,123 +418,3 @@ fun Note.plainText() =
             tags)
         .filter { it.isNotBlank() }
         .joinToString("\n")
-
-@Composable
-fun Ui.Read(id: String) {
-    val n = d.note(id) ?: return
-    if (n.locked && b.decoded != id) {
-        PageColumn {
-            Head("lockedNote")
-            Action("unlock") { a.verify(t) { b.decoded = id } }
-        }
-        return
-    }
-    val linked = remember(d.entries, id) { d.entries.filter { it.note == id } }
-    var confirm by remember { mutableStateOf(false) }
-    if (confirm)
-        Confirm("deleteSure", "delete", { confirm = false }) {
-            b.commit(d.removeNote(n.id))
-            b.back()
-        }
-    val saveFile = rememberExport()
-    PageColumn {
-        Head("note") {
-            if (n.active) {
-                Round(if (n.pinned) "pinoff" else "pin", if (n.pinned) "unpin" else "pin", link) {
-                    b.put(n.copy(pinned = !n.pinned))
-                }
-                Round("pencil", "edit", Color.White, accent) { go("write", id) }
-            }
-        }
-        if (n.cover != 0) Art(n.cover, Modifier.fillMaxWidth().aspectRatio(2f).clip(corners))
-        PaperStack(n.tasks.isNotEmpty()) {
-            Panel(
-                m = Modifier.foldedCorner(card),
-                paper = true,
-            ) {
-                if (n.title.isNotBlank()) Tx(n.title, 24, true, m = Modifier.padding(end = 16.dp))
-                Tx(
-                    listOf(date(n.updated, "d MMM yyyy, HH:mm"), n.folder, n.tags)
-                        .filter { it.isNotBlank() }
-                        .joinToString(" · "),
-                    13,
-                    c = sub,
-                )
-                if (n.body.isNotBlank())
-                    Selection {
-                        Text(
-                            styled(n.body),
-                            fontFamily = Manrope,
-                            color = fg,
-                            fontSize = 17.sp,
-                            lineHeight = 27.sp,
-                        )
-                    }
-                if (n.reminder > 0) Cell("bell", date(n.reminder, "d MMM yyyy, HH:mm"), color = orange)
-            }
-            if (n.tasks.isNotEmpty()) Checklist(n, linked)
-        }
-        n.files.forEach { AttachmentRow(it) }
-        if (p.mode != "notebook" && n.active) {
-            val summary = remember(d, n) { d.noteSpending(n) }
-            val sum = summary.total
-            Section("operations", "add") { go("entry", seed = b.entry(note = id)) }
-            if (n.plan > zero || linked.isNotEmpty())
-                Panel(paper = true) {
-                    Tx(t("spent") + " · " + fmt(sum, n.currency), 16, true)
-                    if (n.plan > zero) {
-                        Meter(ratio(sum, n.plan))
-                        Tx(t("planned") + " · " + fmt(n.plan, n.currency), 14, c = sub)
-                    }
-                    if (summary.missing) Missing()
-                    linked.forEach { EntryLine(it) }
-                }
-        }
-        if (n.active) {
-            Panel {
-                Cell("share2", t("share")) {
-                    a.startActivity(
-                        Intent.createChooser(
-                            Intent(Intent.ACTION_SEND)
-                                .setType("text/plain")
-                                .putExtra(Intent.EXTRA_TEXT, n.plainText()),
-                            null,
-                        )
-                    )
-                }
-                Line {
-                    listOf("PDF", "PNG").forEach { format ->
-                        Chip(format, false, "download") { saveFile(format, n) }
-                    }
-                }
-                Cell("copy", t("copy"), color = purple) {
-                    b.put(
-                        n.copy(
-                            id = id(),
-                            created = now(),
-                            updated = now(),
-                            pinned = false,
-                            reminder = 0,
-                        )
-                    )
-                    b.back()
-                }
-                Cell("archive", t("archiveAction"), color = orange) {
-                    b.put(n.copy(archived = true))
-                    b.back()
-                }
-            }
-        } else Action("restore", "archiverestore") { b.put(n.copy(archived = false, trash = 0)) }
-        Action(if (n.trash > 0) "delete" else "trash", "trash2", secondary = true) {
-            if (n.trash > 0) confirm = true
-            else {
-                b.put(n.copy(trash = now()))
-                b.back()
-            }
-        }
-    }
-}
-
-@Composable
-private fun Selection(content: @Composable () -> Unit) =
-    androidx.compose.foundation.text.selection.SelectionContainer(content = content)

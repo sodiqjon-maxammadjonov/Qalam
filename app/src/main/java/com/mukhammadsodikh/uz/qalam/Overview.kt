@@ -95,9 +95,8 @@ fun Ui.Hero(money: Boolean = false, notes: Boolean = false) {
             when {
                 notes -> zero to false
                 simple -> {
-                    val period = d.transactions(span("month", today))
-                    period.sumOf { (it.earning - it.cost) * (d.factor(it) ?: zero) } to
-                        period.any { d.factor(it) == null }
+                    val flow = d.cashFlow(span("month", today))
+                    (flow.income - flow.expenses) to flow.missing
                 }
                 else -> {
                     val balances = d.totals()
@@ -144,7 +143,7 @@ fun Ui.Missing() {
 
 @Composable
 fun Ui.MonthTile() {
-    val list = remember(d, today) { d.transactions(span("month", today)) }
+    val flow = remember(d, today) { d.cashFlow(span("month", today)) }
     val amount = remember(d, today) { d.allowance(today) }
     Panel(click = { b.root("stats") }) {
         Line(Modifier.fillMaxWidth()) {
@@ -170,15 +169,12 @@ fun Ui.MonthTile() {
                         )
                         Tx(t(if (expense) "expenses" else "income"), 13, c = sub)
                     }
-                    val n =
-                        list.sumOf {
-                            (if (expense) it.cost else it.earning) * (d.factor(it) ?: zero)
-                        }
+                    val n = if (expense) flow.expenses else flow.income
                     Big(fmt(n), 21)
                 }
             }
         }
-        if (list.any { d.factor(it) == null }) Tx(t("missing"), 12, c = warm)
+        if (flow.missing) Tx(t("missing"), 12, c = warm)
     }
 }
 
@@ -201,7 +197,7 @@ fun Ui.Today() {
                     "recent" ->
                         if (!notesOnly) {
                             val recent =
-                                remember(d) { d.entries.sortedByDescending { it.date }.take(3) }
+                                remember(d.entries) { d.entries.recentEntries() }
                             Section(key, "viewAll") { go("history") }
                             if (recent.isEmpty())
                                 Empty("wallet", "firstTx", "expense") {
@@ -343,106 +339,5 @@ fun Ui.Quick() {
                 else if (duplicates) confirm = true else save()
             }
         }
-    }
-}
-
-@Composable
-fun Ui.History(page: Page) {
-    var q by rememberSaveable { mutableStateOf("") }
-    var mode by rememberSaveable { mutableStateOf(page.ref.ifBlank { "all" }) }
-    var currency by rememberSaveable { mutableStateOf("all") }
-    var category by rememberSaveable { mutableStateOf("all") }
-    var current by rememberSaveable { mutableStateOf("allTime") }
-    var sort by rememberSaveable { mutableStateOf("newest") }
-    var start by rememberSaveable { mutableLongStateOf(today.withDayOfMonth(1).millis()) }
-    var end by rememberSaveable { mutableLongStateOf(today.millis()) }
-    var filters by rememberSaveable { mutableStateOf(false) }
-    val notes =
-        remember(d, q, mode) {
-            if (page.key == "search" && mode in listOf("all", "notes"))
-                d.notes.filter { it.trash == 0L && it.matches(q) }
-            else emptyList()
-        }
-    val entries =
-        remember(d, q, mode, currency, category, current, start, end, sort, today) {
-            if (p.mode == "notebook") emptyList()
-            else {
-                val period =
-                    when (current) {
-                        "allTime" -> Span(Long.MIN_VALUE, Long.MAX_VALUE)
-                        "range" -> Span(start, end.local().toLocalDate().plusDays(1).millis())
-                        else -> span(current, today, p.sunday)
-                    }
-                val found =
-                    d.transactions(period).filter {
-                        (mode == "all" || mode == it.type) &&
-                            (currency == "all" || currency == it.currency) &&
-                            (category == "all" ||
-                                it.category == category ||
-                                it.category2 == category) &&
-                            (it.matches(q) ||
-                                cat(it.category).containsTerm(q) ||
-                                d.account(it.account)?.name?.containsTerm(q) == true)
-                    }
-                when (sort) {
-                    "oldest" -> found.sortedBy { it.date }
-                    "larger" -> found.sortedByDescending { it.amount.num() }
-                    else -> found.sortedByDescending { it.date }
-                }
-            }
-        }
-    LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        item {
-            Head(page.key) {
-                Round("slidershorizontal", "filter", if (filters) link else fg) {
-                    filters = !filters
-                }
-            }
-            Field(q, "searchHint") { q = it }
-            Spacer(Modifier.height(12.dp))
-            if (p.mode != "notebook")
-                Tabs(
-                    listOf("all") +
-                        (if (page.key == "search") listOf("notes") else emptyList()) +
-                        listOf(EXPENSE, INCOME, TRANSFER),
-                    mode,
-                ) {
-                    mode = it
-                }
-        }
-        if (filters && p.mode != "notebook")
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Tabs(listOf("allTime", "day", "week", "month", "year", "range"), current) {
-                        current = it
-                    }
-                    if (current == "range") {
-                        DateField(start, "from", false) { start = it }
-                        DateField(end, "to", false) { end = it }
-                    }
-                    Pick(
-                        "currency",
-                        currency,
-                        listOf("all") + d.entries.map { it.currency }.distinct(),
-                        "coins",
-                    ) {
-                        currency = it
-                    }
-                    Pick(
-                        "category",
-                        category,
-                        listOf("all") + categories + d.custom,
-                        "tags",
-                        { if (it == "all") t("all") else cat(it) },
-                    ) {
-                        category = it
-                    }
-                    Tabs(listOf("newest", "oldest", "larger"), sort) { sort = it }
-                }
-            }
-        if (notes.isEmpty() && entries.isEmpty()) item { Empty("search", "nothing") }
-        items(notes, { "n" + it.id }) { Panel(pad = 12) { NoteRow(it) } }
-        items(entries, { "t" + it.id }) { Panel(pad = 10) { EntryLine(it) } }
-        item { Spacer(Modifier.height(12.dp)) }
     }
 }

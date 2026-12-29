@@ -1,119 +1,15 @@
 package com.mukhammadsodikh.uz.qalam
 
 import android.app.Application
-import android.content.Context
-import android.util.AtomicFile
 import androidx.compose.runtime.*
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import java.io.File
 import java.math.RoundingMode
 import java.net.URL
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.*
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.serialization.json.Json
 import org.json.JSONObject
-
-val json = Json {
-    encodeDefaults = true
-    ignoreUnknownKeys = true
-}
-
-fun JSONObject.getStringOrNumber(k: String) = get(k).toString().toBigDecimal().plain()
-
-class Store(private val context: Context) {
-    private val file = File(context.filesDir, "sumori-v1.json")
-    private val atomic = AtomicFile(file)
-
-    @Synchronized
-    fun load(): Ledger {
-        val existing = file.exists() || File(file.path + ".bak").exists()
-        val current =
-            if (existing) json.decodeFromString<Ledger>(atomic.readFully().decodeToString())
-            else Ledger()
-        require(current.schema == 1)
-        val marker = context.getSharedPreferences("sumori_upgrades", Context.MODE_PRIVATE)
-        val raw =
-            if (current.importedQalam || marker.getBoolean("qalam_v1", false)) current
-            else
-                context.readQalam(SYSTEM_LANGUAGE)?.let { old ->
-                    if (existing) current.mergeQalam(old) else old
-                } ?: current
-        val expired = now() - TimeUnit.DAYS.toMillis(30)
-        val cleaned =
-            raw.notes.filter { it.trash in 1..expired }.fold(raw) { acc, n -> acc.removeNote(n.id) }
-        if (cleaned !== current) {
-            save(cleaned)
-            // AtomicFile.finishWrite() may only log a failed rename. Check before marking imports.
-            if (cleaned.importedQalam && !current.importedQalam) {
-                val verified = json.decodeFromString<Ledger>(atomic.readFully().decodeToString())
-                check(verified == cleaned)
-            }
-        }
-        if (cleaned.importedQalam && !marker.getBoolean("qalam_v1", false))
-            marker.edit().putBoolean("qalam_v1", true).commit()
-        val keys = cleaned.attachments().map { it.key }.toSet()
-        File(context.filesDir, "sumori-media")
-            .listFiles()
-            ?.filter { it.name !in keys && it.lastModified() < now() - 86400000L }
-            ?.forEach { it.delete() }
-        return cleaned
-    }
-
-    @Synchronized
-    fun save(value: Ledger) {
-        val stream = atomic.startWrite()
-        try {
-            stream.write(json.encodeToString(value).encodeToByteArray())
-            atomic.finishWrite(stream)
-        } catch (e: Exception) {
-            atomic.failWrite(stream)
-            throw e
-        }
-    }
-}
-
-class SumoriApp : Application() {
-    var launched = false
-    val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    val writes = Channel<Ledger>(Channel.CONFLATED)
-    internal val inbox by lazy { Inbox(this) }
-    val store by lazy { Store(this) }
-    var writeError by mutableStateOf(false)
-
-    fun refreshAlerts() {
-        runCatching { synchronized(store) { scheduleSafely(store.load()) } }
-            .onFailure { android.util.Log.w("Sumori", "Cannot refresh reminders", it) }
-    }
-
-    fun scheduleSafely(data: Ledger) {
-        try {
-            schedule(this, data)
-        } catch (e: RuntimeException) {
-            android.util.Log.w("Sumori", "Unable to schedule reminders", e)
-        }
-    }
-
-    override fun onCreate() {
-        super.onCreate()
-        io.launch {
-            for (data in writes) {
-                val ok =
-                    runCatching {
-                            synchronized(store) {
-                                store.save(data)
-                                scheduleSafely(data)
-                            }
-                        }
-                        .isSuccess
-                withContext(Dispatchers.Main) { writeError = !ok }
-            }
-        }
-    }
-}
 
 data class Page(
     val key: String,
@@ -160,7 +56,7 @@ class Book(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             runCatching {
                     withContext(Dispatchers.IO) {
-                        val result = context.store.load()
+                        val result = context.loadForUi()
                         val dark =
                             when (result.prefs.theme) {
                                 "dark" -> true
@@ -194,7 +90,7 @@ class Book(app: Application) : AndroidViewModel(app) {
 
     fun commit(value: Ledger) {
         mutableLedger.value = value
-        context.writes.trySend(value)
+        context.enqueue(value)
     }
 
     fun pref(prefs: Prefs) = commit(data.copy(prefs = prefs))

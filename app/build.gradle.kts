@@ -1,5 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
@@ -36,6 +38,8 @@ android {
     testOptions { unitTests.isIncludeAndroidResources = true }
 }
 
+room { schemaDirectory("$projectDir/schemas") }
+
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.core.ktx)
@@ -50,7 +54,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.biometric)
     implementation(libs.kotlinx.serialization.json)
-    implementation(libs.androidx.material.icons)
+    implementation(libs.androidx.room.runtime)
+    ksp(libs.androidx.room.compiler)
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.camera.core)
     implementation(libs.androidx.camera.camera2)
