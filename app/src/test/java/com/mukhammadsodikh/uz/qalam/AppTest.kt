@@ -49,11 +49,101 @@ class AppTest {
     }
 
     @Test
+    fun selectMessagesAndDeleteOnlyTheirDeliveries() {
+        loaded()
+        val at = now()
+        val notes = List(3) { Note(title = "Xabar $it", reminder = at - 1000L * (it + 1)) }
+        compose.runOnIdle {
+            b.commit(Ledger(ready = true, prefs = Prefs(language = "uz"), notes = notes))
+            b.go("alerts")
+        }
+        compose.waitUntil(20_000) { b.context.inbox.rows.value.size == 3 }
+        compose.onNodeWithText("Xabar 0").performTouchInput { longClick() }
+        compose.onNodeWithText("Xabar 1").performClick()
+        compose.onNodeWithText("2 / 3").assertExists()
+        shot("alerts-selection")
+        compose.onNodeWithContentDescription("O‘chirish").performClick()
+        compose.onNodeWithText("O‘chirish").performClick()
+        compose.runOnIdle {
+            assertEquals(notes, b.data.notes)
+            assertEquals(notes.last().id, b.context.inbox.rows.value.single().item.id)
+        }
+        compose.onNodeWithText("Xabar 2").performTouchInput { longClick() }
+        compose.onNodeWithContentDescription("Hammasini o‘qilgan deb belgilash").performClick()
+        compose.runOnIdle { assertTrue(b.context.inbox.rows.value.single().read) }
+    }
+
+    @Test
+    fun categorySymbolsCanBeAddedAndChanged() {
+        loaded()
+        compose.runOnIdle {
+            b.commit(Ledger(ready = true, prefs = Prefs(language = "uz", theme = "dark")))
+            b.go("categories")
+        }
+        compose.onNodeWithText("Yangi toifa").performTextInput("Kafe")
+        compose.onNodeWithContentDescription("Oziq-ovqat").performClick()
+        compose.onNodeWithText("Qo‘shish").performClick()
+        compose.runOnIdle {
+            assertEquals(listOf("Kafe"), b.data.custom)
+            assertEquals("utensils", b.p.categoryIcons["Kafe"])
+        }
+        shot("categories-uz")
+        compose.onNodeWithContentDescription("Tahrirlash").performClick()
+        compose.onNode(hasContentDescription("Sovg‘alar") and hasAnyAncestor(isDialog())).performClick()
+        compose.runOnIdle { assertEquals("gift", b.p.categoryIcons["Kafe"]) }
+        compose.onNodeWithContentDescription("O‘chirish").performClick()
+        compose.runOnIdle {
+            assertTrue(b.p.categoryIcons.isEmpty())
+            assertTrue(b.data.custom.isEmpty())
+        }
+    }
+
+    @Test
+    fun licenseScreenSeparatesAppRightsFromIconLicense() {
+        loaded()
+        compose.runOnIdle {
+            b.commit(Ledger(ready = true, prefs = Prefs(language = "uz")))
+            b.go("about")
+        }
+        compose.onNodeWithText("Litsenziyalar").performScrollTo().performClick()
+        shot("licenses-uz")
+        compose.onNodeWithText(BuildConfig.APP_NAME).performClick()
+        compose.waitUntil(15000) {
+            compose.onAllNodesWithText("All rights reserved", substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithContentDescription("Yopish").performClick()
+        compose.onNodeWithText("Phosphor Icons").performClick()
+        compose.waitUntil(15000) {
+            compose.onAllNodesWithText("Permission is hereby granted", substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun telegramButtonOpensConfiguredChannelWithoutPrintingTheUrl() {
+        loaded()
+        compose.runOnIdle {
+            b.commit(Ledger(ready = true, prefs = Prefs(language = "uz")))
+            b.go("settings")
+        }
+        compose.onNodeWithText("Kanalni ochish").performScrollTo()
+        compose.onNodeWithText(BuildConfig.TELEGRAM_URL).assertDoesNotExist()
+        shot("telegram-uz")
+        compose.onNodeWithText("Kanalni ochish").performClick()
+        compose.runOnIdle {
+            val intent = org.robolectric.Shadows.shadowOf(compose.activity).nextStartedActivity
+            assertEquals(android.content.Intent.ACTION_VIEW, intent.action)
+            assertEquals(BuildConfig.TELEGRAM_URL, intent.dataString)
+        }
+    }
+
+    @Test
     fun walkthrough() {
         loaded()
         shot("welcome")
         compose.onNodeWithText("Начать").performScrollTo().performClick()
-        compose.onNodeWithText("Sumori").assertExists()
+        compose.onNodeWithText(BuildConfig.APP_NAME).assertExists()
         compose.onNodeWithContentDescription("Добавить").performClick()
         compose.onNodeWithText("Новая заметка").performClick()
         compose.onNodeWithText("Заголовок").performTextInput("Nord")
@@ -166,6 +256,8 @@ class AppTest {
             b.pref(b.p.copy(theme = "dark"))
         }
         shot("night")
+        compose.runOnIdle { b.root("notes") }
+        shot("notes-night")
         val c = compose.activity
         for (sound in sounds.dropLast(1)) {
             val uri = soundUri(c, sound)
@@ -176,11 +268,11 @@ class AppTest {
         }
         val export = ByteArrayOutputStream()
         val file = Attachment(id(), "Note.txt", "text/plain")
-        c.media(file.key).writeText("Sumori")
+        c.media(file.key).writeText(BuildConfig.APP_NAME)
         val db = sample.copy(notes = listOf(n.copy(files = listOf(file))))
         backup(c, db, "example pass", export)
         val restored = restore(c, "example pass", export.toByteArray().inputStream())
-        assertEquals("Sumori", c.media(restored.notes[0].files[0].key).readText())
+        assertEquals(BuildConfig.APP_NAME, c.media(restored.notes[0].files[0].key).readText())
         val xlsx = ByteArrayOutputStream()
         exportExcel(sample, xlsx)
         assertTrue(xlsx.size() > 500)

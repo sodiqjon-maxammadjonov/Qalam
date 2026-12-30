@@ -1,4 +1,5 @@
 {
+  "licenses": "许可证",
   "about": "關於",
   "accent": "焦点颜色",
   "account": "账户",
@@ -34,7 +35,7 @@
   "balance": "总余额",
   "balanceHint": "所有账户中的资金,包括开设平衡;没有账户的存款只会影响报告。",
   "base": "主要货币",
-  "billAlert": "付款时间到了。请在 Sumori 中查看。",
+  "billAlert": "付款时间到了。请在 {appName} 中查看。",
   "billHint": "支出仅在付款确认后创建。",
   "bills": "账单和用途",
   "budget": "预算",
@@ -212,7 +213,7 @@
   "noRead": "没有找到价格,请输入金额或尝试另一个照片。",
   "none": "无",
   "note": "笔记",
-  "noteAlert": "提醒时间到了。点按打开 Sumori。",
+  "noteAlert": "提醒时间到了。点按打开 {appName}。",
   "noteLock": "锁笔记",
   "notebook": "仅笔记",
   "notes": "笔记",
@@ -226,6 +227,7 @@
   "oldest": "最古老的第一",
   "onDevice": "在你的设备上",
   "once": "一次",
+  "openChannel": "打开频道",
   "open": "开放",
   "opening": "开放平衡",
   "operations": "交易",
@@ -354,7 +356,7 @@
   "week": "周",
   "weekly": "每周",
   "widget": "威格特",
-  "widgetHint": "从手机的主屏幕添加Sumori widget。",
+  "widgetHint": "从手机的主屏幕添加{appName} widget。",
   "year": "年",
   "yearly": "年度"
 }

@@ -26,14 +26,14 @@ class SumoriApp : Application() {
 
     fun refreshAlerts() {
         runCatching { synchronized(store) { scheduleSafely(store.forReminders()) } }
-            .onFailure { android.util.Log.w("Sumori", "Cannot refresh reminders", it) }
+            .onFailure { android.util.Log.w(BuildConfig.APP_NAME, "Cannot refresh reminders", it) }
     }
 
     fun scheduleSafely(data: Ledger) {
         try {
             schedule(this, data)
         } catch (e: RuntimeException) {
-            android.util.Log.w("Sumori", "Unable to schedule reminders", e)
+            android.util.Log.w(BuildConfig.APP_NAME, "Unable to schedule reminders", e)
         }
     }
 

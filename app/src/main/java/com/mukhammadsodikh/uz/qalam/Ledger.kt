@@ -138,6 +138,7 @@ data class Prefs(
     val sunday: Boolean = false,
     val defaultAccount: String = "",
     val sort: String = "newest",
+    val categoryIcons: Map<String, String> = emptyMap(),
 )
 
 @Serializable

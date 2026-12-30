@@ -173,6 +173,8 @@ fun Ui.Stats() {
                             else -> cat(row.key)
                         }
                     Line {
+                        if (group == "byCategory" && !net)
+                            Glyph(categoryIcon(row.key), if (dark) link else palette[i % 6], 19)
                         Tx(label, 14, true, m = Modifier.weight(1f), lines = 2)
                         Box(Modifier.weight(1f, false)) {
                             Big(fmt(row.value, if (group == "byCurrency") row.key else p.base), 15)

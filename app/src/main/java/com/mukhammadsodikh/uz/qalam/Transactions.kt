@@ -34,7 +34,7 @@ fun Ui.AccountPick(
     set: (String) -> Unit,
 ) {
     val ids = d.accounts.map { it.id }.filterNot { it == skip }
-    Pick(key, id, if (optional) listOf("") + ids else ids, "wallet", ::accountName, set)
+    Pick(key, id, if (optional) listOf("") + ids else ids, "wallet", ::accountName, change = set)
 }
 
 @Composable
@@ -52,7 +52,8 @@ fun Ui.CategoryPick(
         if (all) listOf("") + allCategories else allCategories,
         "tags",
         { if (it == "") t("all") else cat(it) },
-        set,
+        optionIcon = ::categoryIcon,
+        change = set,
     )
 }
 

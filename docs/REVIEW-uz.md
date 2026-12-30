@@ -18,6 +18,20 @@ Android 14 uchun Robolectric sinovida namuna ma’lumotlari bilan olingan ekranl
 | --- | --- | --- |
 | ![Kelganlar](screens/alerts-uz.png) | ![Reja](screens/scheduled-uz.png) | ![Bildirishnoma sozlamalari](screens/timing-enabled-uz.png) |
 
+| Tungi ranglar | Xabar tanlash | Toifa belgisi |
+| --- | --- | --- |
+| ![Ranglar](screens/notes-night.png) | ![Xabarlar](screens/alerts-selection.png) | ![Toifalar](screens/categories-uz.png) |
+
+Ilova nomi, versiyasi va Android talablari [config/app.properties](../config/app.properties) faylida saqlanadi. Ilovaning identifikatori va zaxira nusxasi formati o‘zgarmaydi. Telefon bosh ekranidagi belgining foni har ikkala rejimda ham och rangda. Tizimning mavzuli ikonkalari yoki maxsus ikonka to‘plami bu rangni o‘zgartirishi mumkin.
+
+Xabarni bosib turing va kerakli xabarlarni tanlang. Savat tanlangan xabarlarni tasdiqdan so‘ng o‘chiradi. Ikkita belgi barcha kelgan xabarlarni o‘qilgan deb belgilaydi. Keyingi eslatma va asl qayd saqlanadi.
+
+| Telegram tugmasi | Litsenziyalar |
+| --- | --- |
+| ![Telegram](screens/telegram-uz.png) | ![Litsenziyalar](screens/licenses-uz.png) |
+
+Kanal manzilini almashtirish uchun [config/app.properties](../config/app.properties) faylidagi `telegramUrl` qiymatini o‘zgartiring. Yangi manzil ilovaning keyingi yig‘ilishida ishlatiladi. Tugma Android orqali havolani ochadi. Foydalanuvchining qaysi ilovani tanlaganiga qarab kanal Telegram yoki brauzerda ochiladi.
+
 ## Tuzatilgan holatlar
 
 | Holat | Natija | Tekshiruv |

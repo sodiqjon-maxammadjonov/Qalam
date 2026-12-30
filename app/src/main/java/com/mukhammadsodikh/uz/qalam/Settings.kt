@@ -84,8 +84,9 @@ fun Ui.Settings(k: String) {
                         go("data")
                     }
                     Cell("shieldcheck", t("policy"), color = purple) { go("policy") }
-                    Cell("info", t("about"), "Sumori 3.0.0", leaf) { go("about") }
+                    Cell("info", t("about"), "${BuildConfig.APP_NAME} ${BuildConfig.VERSION_NAME}", leaf) { go("about") }
                 }
+                TelegramChannel()
             }
             "appearance" -> {
                 Art(if (dark) 3 else 0, Modifier.fillMaxWidth().aspectRatio(2f).clip(corners))
@@ -148,57 +149,19 @@ fun Ui.Settings(k: String) {
                     Cell("database", t("backup"), t("policyExport"), orange)
                 }
             }
-            "categories" -> {
-                var value by rememberSaveable { mutableStateOf("") }
-                Field(value, "newCategory") { value = it }
-                Action("add", "plus") {
-                    val title = value.trim()
-                    if (
-                        title.isEmpty() ||
-                            title in d.custom ||
-                            title in categories ||
-                            title in categories.map { t(it) } ||
-                            title == "all"
-                    )
-                        invalid()
-                    else {
-                        b.commit(d.copy(custom = d.custom + title))
-                        value = ""
-                    }
-                }
-                Panel {
-                    d.custom.forEach { category ->
-                        Line {
-                            Tx(category, 15, true, m = Modifier.weight(1f))
-                            Round("trash2", "delete", warm) {
-                                if (
-                                    d.entries.any {
-                                        it.category == category || it.category2 == category
-                                    } ||
-                                        d.budgets.any { it.category == category } ||
-                                        d.bills.any { it.category == category }
-                                )
-                                    b.notice = "inUse"
-                                else b.commit(d.copy(custom = d.custom - category))
-                            }
-                        }
-                    }
-                    categories.forEachIndexed { i, key ->
-                        Cell(iconFor(key), cat(key), color = palette[i % 6])
-                    }
-                }
-            }
+            "categories" -> CategorySettings()
+            "licenses" -> Licenses()
             "about" -> {
                 Art(if (dark) 3 else 0, Modifier.fillMaxWidth().aspectRatio(2f).clip(corners))
                 Brand()
-                Tx(t("version") + " 3.0.0")
+                Tx(t("version") + " " + BuildConfig.VERSION_NAME)
                 Tx(t("offline"), 14, c = sub)
                 Panel {
                     Cell("layoutdashboard", t("widget"), t("widgetHint"))
                     Cell("wallet", t("balance"), t("balanceHint"), leaf)
                     Cell("sparkles", t("quick"), t("quickHint"), orange)
                     Cell("coins", t("exchange"), "Frankfurter · api.frankfurter.dev", purple)
-                    Cell("info", "Manrope · Lucide", "SIL OFL 1.1 · ISC / MIT")
+                    Cell("shieldcheck", t("licenses"), APP_COPYRIGHT) { go("licenses") }
                 }
             }
         }
@@ -357,5 +320,34 @@ fun Ui.Notifications() {
                 RadioButton(selected, onClick = null)
             }
         }
+    }
+}
+
+@Composable
+private fun Ui.TelegramChannel() {
+    val colors = if (dark) listOf(Color(0xFF103C63), Color(0xFF1F356D))
+        else listOf(Color(0xFF086BA6), Color(0xFF2652AF))
+    Line(
+        press(Modifier.fillMaxWidth().clip(corners).background(Brush.linearGradient(colors))) {
+            val channel = android.net.Uri.parse(BuildConfig.TELEGRAM_URL)
+            try {
+                a.startActivity(Intent(Intent.ACTION_VIEW, channel))
+            } catch (_: android.content.ActivityNotFoundException) {
+                b.notice = "error"
+            } catch (_: SecurityException) {
+                b.notice = "error"
+            }
+        }.padding(16.dp),
+        14,
+    ) {
+        Box(
+            Modifier.size(48.dp).clip(CircleShape).background(Color(0xFF209DD9)),
+            contentAlignment = Alignment.Center,
+        ) { Glyph("telegram", Color.White, 29) }
+        Column(Modifier.weight(1f)) {
+            Tx("Telegram", 18, true, Color.White)
+            Tx(t("openChannel"), 14, c = Color(0xFFE0F4FF))
+        }
+        Glyph("arrowupright", Color.White, 23)
     }
 }

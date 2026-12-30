@@ -1,4 +1,5 @@
 {
+  "licenses": "Licenties",
   "about": "Over",
   "accent": "Accent kleur",
   "account": "Rekening",
@@ -34,7 +35,7 @@
   "balance": "Totaalsaldo",
   "balanceHint": "Geld in alle accounts, inclusief openingsbalans. Inschrijvingen zonder een account beïnvloeden alleen rapporten.",
   "base": "Basisvaluta",
-  "billAlert": "Er staat een betaling klaar. Bekijk deze in Sumori.",
+  "billAlert": "Er staat een betaling klaar. Bekijk deze in {appName}.",
   "billHint": "Een kosten worden alleen gemaakt na bevestiging van de betaling.",
   "bills": "Facturen en utiliteiten",
   "budget": "Budget",
@@ -212,7 +213,7 @@
   "noRead": "Er zijn geen prijzen gevonden.Invoer het bedrag of probeer een andere foto.",
   "none": "Geen",
   "note": "Notitie",
-  "noteAlert": "Het is tijd voor je herinnering. Tik om Sumori te openen.",
+  "noteAlert": "Het is tijd voor je herinnering. Tik om {appName} te openen.",
   "noteLock": "Lock opmerkingen",
   "notebook": "Alleen notities",
   "notes": "Notities",
@@ -226,6 +227,7 @@
   "oldest": "Oudste eerst",
   "onDevice": "Op uw apparaat",
   "once": "Eenmaal",
+  "openChannel": "Kanaal openen",
   "open": "open",
   "opening": "Opening van balans",
   "operations": "Transacties",
@@ -354,7 +356,7 @@
   "week": "Week",
   "weekly": "wekelijkse",
   "widget": "Widget",
-  "widgetHint": "Voeg de Sumori-widget toe van het thuisscherm van je telefoon.",
+  "widgetHint": "Voeg de {appName}-widget toe van het thuisscherm van je telefoon.",
   "year": "Jaar",
   "yearly": "jaarlijkse"
 }

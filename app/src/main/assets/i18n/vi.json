@@ -1,4 +1,5 @@
 {
+  "licenses": "Giấy phép",
   "about": "Về",
   "accent": "accent màu",
   "account": "Tài khoản",
@@ -34,7 +35,7 @@
   "balance": "Tổng số dư",
   "balanceHint": "Tiền trong tất cả các tài khoản bao gồm mở ngân sách. Các tiền gửi mà không có tài khoản chỉ ảnh hưởng đến báo cáo.",
   "base": "Tiền tệ chính",
-  "billAlert": "Đã đến hạn thanh toán. Kiểm tra trong Sumori.",
+  "billAlert": "Đã đến hạn thanh toán. Kiểm tra trong {appName}.",
   "billHint": "Chi phí chỉ được tạo ra sau khi xác nhận thanh toán.",
   "bills": "Tài khoản và tiện ích",
   "budget": "Ngân sách",
@@ -212,7 +213,7 @@
   "noRead": "Không tìm thấy giá cả. nhập số tiền hoặc thử ảnh khác.",
   "none": "Không",
   "note": "Ghi chú",
-  "noteAlert": "Đã đến giờ nhắc. Nhấn để mở Sumori.",
+  "noteAlert": "Đã đến giờ nhắc. Nhấn để mở {appName}.",
   "noteLock": "Lock ghi chú",
   "notebook": "Chỉ ghi chú",
   "notes": "Ghi chú",
@@ -226,6 +227,7 @@
   "oldest": "Lớn nhất đầu tiên",
   "onDevice": "trên thiết bị của bạn",
   "once": "Một lần",
+  "openChannel": "Mở kênh",
   "open": "mở",
   "opening": "Khởi mở cân bằng",
   "operations": "Giao dịch",
@@ -354,7 +356,7 @@
   "week": "Tuần",
   "weekly": "Hàng tuần",
   "widget": "Widget",
-  "widgetHint": "Thêm widget Sumori từ màn hình nhà của điện thoại.",
+  "widgetHint": "Thêm widget {appName} từ màn hình nhà của điện thoại.",
   "year": "Năm",
   "yearly": "Năm nay"
 }

@@ -55,6 +55,12 @@ val noteColors =
         Color(0xFFDCEEFF),
         Color(0xFFFFFDFC),
     )
+// Keep the same stored color index in both themes.
+internal val darkNoteColors = listOf(
+    Color(0xFF493A1B), Color(0xFF143D36), Color(0xFF362C54),
+    Color(0xFF4D2B2C), Color(0xFF1B3756), Color(0xFF19253D),
+)
+
 val corners = RoundedCornerShape(24.dp)
 val mid = RoundedCornerShape(16.dp)
 
@@ -65,7 +71,9 @@ class Words(private val c: Context, lang: String) {
     val locale = Locale.forLanguageTag(language)
 
     private fun read(code: String) =
-        JSONObject(c.assets.open("i18n/$code.json").bufferedReader().use { it.readText() })
+        JSONObject(c.assets.open("i18n/$code.json").bufferedReader().use {
+            it.readText().replace("{appName}", BuildConfig.APP_NAME)
+        })
 
     private val map = runCatching { read(language) }.getOrElse { read("en") }
 
@@ -356,14 +364,15 @@ fun Ui.Round(icon: String, key: String, tint: Color = fg, fill: Color = card, ac
 }
 
 @Composable
-fun Badge(icon: String, color: Color = blue, size: Int = 40) {
+fun Ui.Badge(icon: String, color: Color = blue, size: Int = 40) {
     Box(
         Modifier.size(size.dp)
             .clip(RoundedCornerShape((size * .36f).dp))
-            .background(blend(color, Color.White, .87f)),
+            .background(if (dark) blend(card, color, .18f) else blend(color, Color.White, .88f)),
         contentAlignment = Alignment.Center,
     ) {
-        Glyph(icon, color, if (size < 36) 16 else 21)
+        val tint = if (dark) blend(color, Color.White, .44f) else blend(color, ink, .12f)
+        Glyph(icon, tint, (size * .56f).toInt())
     }
 }
 
@@ -609,10 +618,11 @@ fun Ui.Pick(
     values: List<String>,
     icon: String = "list",
     label: (String) -> String = { t(it) },
+    optionIcon: ((String) -> String)? = null,
     change: (String) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
-    Panel(pad = 10, gap = 0) { Cell(icon, t(key), label(s)) { open = true } }
+    Panel(pad = 10, gap = 0) { Cell(optionIcon?.invoke(s) ?: icon, t(key), label(s)) { open = true } }
     if (open)
         Dialog(onDismissRequest = { open = false }) {
             var query by remember { mutableStateOf("") }
@@ -637,6 +647,10 @@ fun Ui.Pick(
                                 }
                                 .padding(9.dp, 14.dp)
                         ) {
+                            optionIcon?.let {
+                                val symbol = it(item)
+                                Badge(symbol, categoryTint(symbol), 34)
+                            }
                             Tx(
                                 label(item),
                                 15,
@@ -664,7 +678,7 @@ fun Ui.CurrencyField(value: String, key: String = "currency", set: (String) -> U
                 "   " +
                 runCatching { Currency.getInstance(code).getDisplayName(locale) }.getOrDefault("")
         },
-        set,
+        change = set,
     )
 }
 

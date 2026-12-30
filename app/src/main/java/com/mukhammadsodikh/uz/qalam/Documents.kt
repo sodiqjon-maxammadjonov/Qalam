@@ -47,7 +47,7 @@ private fun layout(body: String, w: Int, font: Float): StaticLayout {
 
 private fun header(c: PaperCanvas, font: Float) {
     c.drawText(
-        "Sumori",
+        BuildConfig.APP_NAME,
         font * 2,
         font * 2.9f,
         TextPaint(1).apply {
@@ -178,7 +178,7 @@ fun Ui.rememberExport(password: String = ""): (String, Note?) -> Unit {
                             .startAtDownloads()
                             .addCategory(Intent.CATEGORY_OPENABLE)
                             .setType(mime)
-                            .putExtra(Intent.EXTRA_TITLE, "Sumori-$today." + format.lowercase())
+                            .putExtra(Intent.EXTRA_TITLE, "${BuildConfig.APP_NAME}-$today." + format.lowercase())
                     )
                 }
                 .onFailure {

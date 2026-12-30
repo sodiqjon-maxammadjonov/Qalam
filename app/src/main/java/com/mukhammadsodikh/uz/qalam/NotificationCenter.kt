@@ -1,6 +1,8 @@
 package com.mukhammadsodikh.uz.qalam
 
 import android.app.NotificationManager
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -44,6 +46,24 @@ fun Ui.NotificationCenter() {
     val received by inbox.rows.collectAsStateWithLifecycle()
     val unread = received.count { !it.read }
     var tab by rememberSaveable { mutableStateOf("inbox") }
+    var selection by remember { mutableStateOf(emptySet<String>()) }
+    var confirm by remember { mutableStateOf(false) }
+    fun clearSelection() {
+        selection = emptySet()
+        confirm = false
+    }
+    fun toggle(key: String) {
+        selection = if (key in selection) selection - key else selection + key
+    }
+    LaunchedEffect(received) {
+        selection = selection.intersect(received.map { it.item.key }.toSet())
+        if (selection.isEmpty()) confirm = false
+    }
+    BackHandler(enabled = selection.isNotEmpty()) { clearSelection() }
+    if (confirm) Confirm("deleteSure", "delete", { confirm = false }) {
+        inbox.delete(selection)
+        clearSelection()
+    }
     val scroll = rememberLazyListState()
     val manager = a.getSystemService(NotificationManager::class.java)
     var exact by remember { mutableStateOf(a.hasExactAccess()) }
@@ -71,12 +91,22 @@ fun Ui.NotificationCenter() {
         scroll.scrollToItem(index.coerceAtLeast(0))
     }
     Column(Modifier.fillMaxSize().padding(top = 6.dp)) {
-        Head("notifications") { Round("settings", "settings") { go("notifications") } }
+        if (selection.isNotEmpty()) Line(Modifier.fillMaxWidth()) {
+            Round("x", "cancel") { clearSelection() }
+            Glyph("circlecheck", link, 20)
+            Tx("${selection.size} / ${received.size}", 17, true, m = Modifier.weight(1f))
+            if (unread > 0) Round("checkcheck", "markAllRead", link) {
+                inbox.markRead()
+                clearSelection()
+            }
+            Round("trash2", "delete", warm) { confirm = true }
+        } else Head("notifications") { Round("settings", "settings") { go("notifications") } }
         Spacer(Modifier.height(9.dp))
         Tabs(listOf("inbox", "scheduled"), tab, { k ->
             val count = if (k == "inbox") unread else scheduled.size
             t(k) + if (count > 0) " · $count" else ""
         }) {
+            clearSelection()
             tab = it
             b.selectedAlert = ""
         }
@@ -102,7 +132,7 @@ fun Ui.NotificationCenter() {
             }
             if (tab == "inbox") {
                 if (received.isEmpty()) item { Empty("bell", "emptyInbox") }
-                if (unread > 0) item {
+                if (unread > 0 && selection.isEmpty()) item {
                     Line(Modifier.fillMaxWidth()) {
                         Tx(t("unread") + " · " + unread, 14, true, link, Modifier.weight(1f))
                         Line(Modifier.weight(1.35f).clip(mid).clickable { inbox.markRead() }
@@ -113,7 +143,10 @@ fun Ui.NotificationCenter() {
                     }
                 }
                 items(received, key = { it.item.key }) { row ->
-                    MessageRow(row.item, row.received, !row.read, selected == row.item.key) {
+                    val key = row.item.key
+                    MessageRow(row.item, row.received, !row.read, selected == key,
+                        choosing = selection.isNotEmpty(), checked = key in selection,
+                        onToggle = { toggle(key) }) {
                         inbox.markRead(row.item.key)
                         b.selectedAlert = ""
                     }
@@ -135,6 +168,9 @@ private fun Ui.MessageRow(
     unread: Boolean,
     selected: Boolean,
     planned: Boolean = false,
+    choosing: Boolean = false,
+    checked: Boolean = false,
+    onToggle: (() -> Unit)? = null,
     onOpen: () -> Unit,
 ) {
     val color = if (item.bill) warm else link
@@ -142,18 +178,32 @@ private fun Ui.MessageRow(
     val status = t(if (planned) "scheduled" else if (unread) "unread" else "readStatus")
     val stamp = if (time.local().toLocalDate() == today) t("today") + " · " + date(time, "HH:mm")
         else date(time, "d MMM, HH:mm")
+    val background = when {
+        checked -> blend(card, link, .21f)
+        highlighted -> blend(card, color, if (dark) .11f else .06f)
+        else -> card
+    }
     Panel(
-        m = Modifier.semantics { stateDescription = status },
-        color = if (highlighted) blend(card, color, if (dark) .11f else .06f) else card,
-        click = {
-            onOpen()
-            if (item.bill) {
-                if (p.mode != "notebook" && d.bills.any { it.id == item.id }) go("bill", item.id)
-            } else d.note(item.id)?.takeIf { it.active }?.let { open(it) }
-        },
+        m = Modifier.clip(corners).semantics {
+            stateDescription = status
+            if (choosing) this.selected = checked
+        }.combinedClickable(
+            onLongClick = onToggle,
+            onClick = {
+                if (choosing) onToggle?.invoke()
+                else {
+                    onOpen()
+                    if (item.bill) {
+                        if (p.mode != "notebook" && d.bills.any { it.id == item.id }) go("bill", item.id)
+                    } else d.note(item.id)?.takeIf { it.active }?.let { open(it) }
+                }
+            },
+        ),
+        color = background,
     ) {
         Line(Modifier.fillMaxWidth(), 12) {
-            Badge(if (item.bill) "wallet" else "notebooktext", color, 44)
+            if (choosing) Glyph(if (checked) "circlecheck" else "circle", link, 26)
+            else Badge(if (item.bill) "wallet" else "notebooktext", color, 44)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Tx(t(item.kind), 13, true, color)
                 Tx(item.title(d, t), 17, highlighted, lines = 3)

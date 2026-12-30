@@ -163,7 +163,7 @@ suspend fun Context.scanReceipt(
                 }
             }
             ensureActive()
-            val attachment = Attachment(id(), "Sumori-${now()}.jpg", "image/jpeg")
+            val attachment = Attachment(id(), "${BuildConfig.APP_NAME}-${now()}.jpg", "image/jpeg")
             media(attachment.key).outputStream().use {
                 check(bmp.compress(Bitmap.CompressFormat.JPEG, 90, it))
             }

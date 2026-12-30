@@ -122,7 +122,7 @@ class MainActivity : FragmentActivity() {
             )
         prompt.authenticate(
             BiometricPrompt.PromptInfo.Builder()
-                .setTitle("Sumori")
+                .setTitle(BuildConfig.APP_NAME)
                 .setSubtitle(t("unlock"))
                 .setAllowedAuthenticators(flags)
                 .build()
@@ -310,7 +310,7 @@ fun Ui.Welcome() {
 fun Ui.Brand() {
     Line(gap = 5) {
         Image(painterResource(R.drawable.swallow), null, Modifier.size(39.dp))
-        Big("Sumori", 27, fg, Modifier.weight(1f, false))
+        Big(BuildConfig.APP_NAME, 27, fg, Modifier.weight(1f, false))
     }
 }
 
@@ -400,6 +400,7 @@ fun Ui.Shell() {
                             "notifications",
                             "policy",
                             "categories",
+                            "licenses",
                             "about" -> Settings(target.key)
                             "data" -> DataScreen()
                         }

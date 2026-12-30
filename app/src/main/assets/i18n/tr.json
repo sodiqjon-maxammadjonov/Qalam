@@ -1,4 +1,5 @@
 {
+  "licenses": "Lisanslar",
   "about": "Hakkında",
   "accent": "Accent Renk",
   "account": "Hesap",
@@ -34,7 +35,7 @@
   "balance": "Toplam bakiye",
   "balanceHint": "Tüm hesaplarda para, açma bilançosu da dahil olmak üzere. hesabı olmayan girişler yalnızca raporları etkiler.",
   "base": "Ana para birimi",
-  "billAlert": "Ödeme zamanı geldi. Sumori’de kontrol edin.",
+  "billAlert": "Ödeme zamanı geldi. {appName}’de kontrol edin.",
   "billHint": "Bir ücret sadece ödeme onayından sonra oluşturulur.",
   "bills": "faturalar ve hizmetler",
   "budget": "Bütçe",
@@ -212,7 +213,7 @@
   "noRead": "Fiyatlar bulunamadı. miktarı girin veya başka bir fotoğraf deneyin.",
   "none": "Yok",
   "note": "Not",
-  "noteAlert": "Hatırlatma vakti geldi. Sumori’yi açmak için dokunun.",
+  "noteAlert": "Hatırlatma vakti geldi. {appName}’yi açmak için dokunun.",
   "noteLock": "Lock Notları",
   "notebook": "Yalnızca notlar",
   "notes": "Notlar",
@@ -226,6 +227,7 @@
   "oldest": "En eski ilk",
   "onDevice": "cihazınızda",
   "once": "Bir kere",
+  "openChannel": "Kanalı aç",
   "open": "Açık",
   "opening": "Açık Denge",
   "operations": "Transaksiyonlar",
@@ -354,7 +356,7 @@
   "week": "Hafta",
   "weekly": "Haftalık",
   "widget": "Widget için",
-  "widgetHint": "Telefonunuzun ev ekranından Sumori widget'ı ekleyin.",
+  "widgetHint": "Telefonunuzun ev ekranından {appName} widget'ı ekleyin.",
   "year": "Yıl",
   "yearly": "Yıllık"
 }

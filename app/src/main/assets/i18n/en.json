@@ -1,4 +1,5 @@
 {
+  "licenses": "Licenses",
   "about": "About",
   "accent": "Accent color",
   "account": "Account",
@@ -34,7 +35,7 @@
   "balance": "Total balance",
   "balanceHint": "Money in all accounts including opening balances. Entries without an account affect reports only.",
   "base": "Base currency",
-  "billAlert": "Payment due. Review it in Sumori.",
+  "billAlert": "Payment due. Review it in {appName}.",
   "billHint": "An expense is created only after payment confirmation.",
   "bills": "Bills and utilities",
   "budget": "Budget",
@@ -212,7 +213,7 @@
   "noRead": "No prices found. Enter the amount or try another photo.",
   "none": "None",
   "note": "Note",
-  "noteAlert": "Your reminder is due. Tap to open Sumori.",
+  "noteAlert": "Your reminder is due. Tap to open {appName}.",
   "noteLock": "Lock note",
   "notebook": "Notes only",
   "notes": "Notes",
@@ -226,6 +227,7 @@
   "oldest": "Oldest first",
   "onDevice": "On your device",
   "once": "Once",
+  "openChannel": "Open channel",
   "open": "Open",
   "opening": "Opening balance",
   "operations": "Transactions",
@@ -354,7 +356,7 @@
   "week": "Week",
   "weekly": "Weekly",
   "widget": "Widget",
-  "widgetHint": "Add the Sumori widget from your phone’s home screen.",
+  "widgetHint": "Add the {appName} widget from your phone’s home screen.",
   "year": "Year",
   "yearly": "Yearly"
 }

@@ -41,6 +41,7 @@ internal fun mergeInbox(
     items: List<Reminder>,
     prefs: Prefs,
     at: Long,
+    dismissed: Set<String> = emptySet(),
 ): List<Delivery> {
     val sources = items.mapTo(hashSetOf()) { it.source }
     val kept = previous.filter { it.item.source in sources }
@@ -51,7 +52,7 @@ internal fun mergeInbox(
     val incoming = items.filter { quietEnd(it.time, prefs) in (at - DAY_MS)..at }
         .sortedByDescending { it.time }
         .take(HISTORY_SIZE)
-        .filterNot { it.key in known }
+        .filterNot { it.key in known || it.key in dismissed }
         .map { Delivery(it, at) }
     return (incoming + kept).sortedByDescending { it.received }.take(HISTORY_SIZE)
 }
@@ -73,6 +74,21 @@ internal class Inbox(private val c: Context) {
         state.value = updated
     }
 
+    // A due reminder is eligible for another refresh for a day. Suppress only the
+    // deleted occurrence, so rescheduling the same note still delivers a new message.
+    @Synchronized
+    fun delete(keys: Set<String>) {
+        val removed = state.value.filter { it.item.key in keys }
+        if (removed.isEmpty()) return
+        val updated = state.value.filterNot { it.item.key in keys }
+        val dismissed = storage.getStringSet("dismissed", emptySet()).orEmpty() +
+            removed.map { it.item.key }
+        storage.edit().putStringSet("dismissed", dismissed)
+            .putString("rows", json.encodeToString(updated)).apply()
+        state.value = updated
+        removed.forEach { manager.cancel(it.item.key, NOTIFICATION_ID) }
+    }
+
     @Synchronized
     fun markRead(key: String? = null) {
         save(state.value.map {
@@ -87,7 +103,11 @@ internal class Inbox(private val c: Context) {
     fun refresh(d: Ledger, items: List<Reminder>, at: Long) {
         val prefs = d.prefs
         val wasEnabled = storage.getBoolean("enabled", true)
-        val updated = mergeInbox(state.value, items, prefs, at)
+        val dismissed = storage.getStringSet("dismissed", emptySet()).orEmpty()
+        val active = if (dismissed.isEmpty()) dismissed else
+            items.mapNotNullTo(hashSetOf()) { it.key.takeIf(dismissed::contains) }
+        if (active != dismissed) storage.edit().putStringSet("dismissed", active).apply()
+        val updated = mergeInbox(state.value, items, prefs, at, active)
         val wasProtected = storage.getBoolean("private", false)
         val protect = prefs.lock || prefs.secure || prefs.hide
         val locked = d.notes.filter { it.locked }.mapTo(hashSetOf()) { "n-" + it.id }

@@ -1,4 +1,5 @@
 {
+  "licenses": "Litsenziyalar",
   "about": "Ilova haqida",
   "accent": "Asosiy rang",
   "account": "Hisob",
@@ -34,7 +35,7 @@
   "balance": "Umumiy balans",
   "balanceHint": "Barcha hisoblardagi mablag‘ va boshlang‘ich qoldiqlar. Hisobsiz yozuvlar faqat hisobotlarga kiritiladi.",
   "base": "Asosiy valyuta",
-  "billAlert": "To‘lov vaqti keldi. Sumori’da tekshiring.",
+  "billAlert": "To‘lov vaqti keldi. {appName}’da tekshiring.",
   "billHint": "Xarajat to‘lov tasdiqlangandan so‘ng yoziladi.",
   "bills": "Hisoblar va kommunal to‘lovlar",
   "budget": "Budjet",
@@ -212,7 +213,7 @@
   "noRead": "Narxlar topilmadi. Summani kiriting yoki qayta suratga oling.",
   "none": "Yo‘q",
   "note": "Qayd",
-  "noteAlert": "Eslatma vaqti keldi. Sumori’da ochish uchun bosing.",
+  "noteAlert": "Eslatma vaqti keldi. {appName}’da ochish uchun bosing.",
   "noteLock": "Qaydni qulflash",
   "notebook": "Faqat qaydlar",
   "notes": "Qaydlar",
@@ -226,6 +227,7 @@
   "oldest": "Avval eskilari",
   "onDevice": "Qurilmangizda",
   "once": "Bir marta",
+  "openChannel": "Kanalni ochish",
   "open": "Ochish",
   "opening": "Boshlang‘ich qoldiq",
   "operations": "Operatsiyalar",
@@ -354,7 +356,7 @@
   "week": "Hafta",
   "weekly": "Har hafta",
   "widget": "Vidjet",
-  "widgetHint": "Telefon bosh ekranidan Sumori vidjetini qo‘shing.",
+  "widgetHint": "Telefon bosh ekranidan {appName} vidjetini qo‘shing.",
   "year": "Yil",
   "yearly": "Har yil"
 }
