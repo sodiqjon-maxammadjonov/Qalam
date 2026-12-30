@@ -158,7 +158,7 @@ internal class FlightScene(
         val baseline =
             min(h - lettering.textSize * .52f, anchorY + 20f * u + lettering.textSize * .72f)
         if (lettering.alpha > 0)
-            canvas.drawText("Sumori", anchorX, baseline + (1 - appear) * 14f * dp, lettering)
+            canvas.drawText(BuildConfig.APP_NAME, anchorX, baseline + (1 - appear) * 14f * dp, lettering)
         canvas.restoreToCount(state)
         if (opening > 0f) {
             val amount = ease(opening, 0f, .04f) * (1f - ease(opening, .85f, 1f))

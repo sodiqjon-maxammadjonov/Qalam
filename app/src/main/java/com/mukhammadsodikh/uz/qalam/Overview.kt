@@ -61,7 +61,8 @@ fun Ui.EntryLine(e: Entry) {
             .padding(vertical = 4.dp),
         9,
     ) {
-        Badge(iconFor(k), color, 41)
+        val icon = if (e.type == TRANSFER) "arrowleftright" else categoryIcon(k)
+        Badge(icon, if (k in p.categoryIcons) categoryTint(icon) else color, 41)
         Column(Modifier.weight(1f)) {
             Tx(e.title.ifBlank { cat(k) }, 15, true, lines = 2)
             Tx(
@@ -314,7 +315,7 @@ fun Ui.Quick() {
             Panel {
                 list.forEach { e ->
                     Cell(
-                        iconFor(e.category),
+                        categoryIcon(e.category),
                         e.title,
                         t(e.type) + " · " + cat(e.category),
                         tail = fmt(e.amount.num(), e.currency, false),

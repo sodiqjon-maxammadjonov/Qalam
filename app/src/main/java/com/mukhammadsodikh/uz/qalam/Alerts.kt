@@ -120,7 +120,7 @@ private fun deliver(c: Context, d: Ledger, at: Long, items: List<Reminder>, inbo
                 val public = NotificationCompat.Builder(c, channel)
                     .setSmallIcon(R.drawable.ic_notification)
                     .setColor(color)
-                    .setContentTitle("Sumori")
+                    .setContentTitle(BuildConfig.APP_NAME)
                     .setContentText(t(item.kind))
                     .build()
                 val notification =
@@ -181,7 +181,7 @@ fun schedule(c: Context, d: Ledger) {
             }
         } else alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pending)
     } catch (e: RuntimeException) {
-        android.util.Log.w("Sumori", "Unable to register the next reminder", e)
+        android.util.Log.w(BuildConfig.APP_NAME, "Unable to register the next reminder", e)
     }
     val inbox = (c.applicationContext as SumoriApp).inbox
     inbox.refresh(d, items, at)
@@ -216,7 +216,7 @@ class QuickWidget : AppWidgetProvider() {
     override fun onUpdate(c: Context, manager: AppWidgetManager, ids: IntArray) {
         val v = RemoteViews(c.packageName, R.layout.widget)
         val t = Words(c, SYSTEM_LANGUAGE)
-        val descriptions = listOf("Sumori", t("note"), t("expense"), t("quick"))
+        val descriptions = listOf(BuildConfig.APP_NAME, t("note"), t("expense"), t("quick"))
         listOf(R.id.action0, R.id.action1, R.id.action2, R.id.action3).forEachIndexed { index, id ->
             v.setOnClickPendingIntent(
                 id,

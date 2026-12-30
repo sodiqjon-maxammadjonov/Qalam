@@ -15,6 +15,37 @@ import org.robolectric.shadows.ShadowAlarmManager
 @Config(sdk = [34], application = SumoriApp::class)
 class AlarmDeliveryTest {
     @Test
+    fun deletionSurvivesRefreshAndAllowsNextReminder() {
+        val app = RuntimeEnvironment.getApplication() as SumoriApp
+        val at = now()
+        val note = Note(reminder = at - 1000)
+        val data = Ledger(notes = listOf(note))
+        schedule(app, data)
+        app.inbox.delete(setOf(app.inbox.rows.value.single().item.key))
+        schedule(app, data)
+        assertTrue(Inbox(app).rows.value.isEmpty())
+        assertTrue(app.getSystemService(NotificationManager::class.java).activeNotifications.isEmpty())
+        val next = data.copy(notes = listOf(note.copy(reminder = at)))
+        schedule(app, next)
+        assertEquals(at, app.inbox.rows.value.single().item.time)
+    }
+
+    @Test
+    fun launcherKeepsItsDayBackgroundAndCardsHaveDistinctNightColors() {
+        val app = RuntimeEnvironment.getApplication() as SumoriApp
+        for (mode in listOf(16, 32)) {
+            val config = android.content.res.Configuration(app.resources.configuration)
+            config.uiMode = mode
+            val context = app.createConfigurationContext(config)
+            val icon = context.getDrawable(R.mipmap.ic_launcher) as android.graphics.drawable.AdaptiveIconDrawable
+            assertEquals(0xFFFFF2D6.toInt(), (icon.background as android.graphics.drawable.ColorDrawable).color)
+            assertEquals(BuildConfig.APP_NAME, context.getString(R.string.app_name))
+            assertTrue(Words(context, "uz")("widgetHint").contains(BuildConfig.APP_NAME))
+        }
+        assertEquals(noteColors.size, darkNoteColors.distinct().size)
+    }
+
+    @Test
     fun exactAccessReplacesTheFallbackAndDisablingCancelsIt() {
         val app = RuntimeEnvironment.getApplication() as SumoriApp
         val alarms = shadowOf(app.getSystemService(AlarmManager::class.java))
@@ -75,6 +106,6 @@ class AlarmDeliveryTest {
         val lines = posted.extras.getCharSequenceArray(android.app.Notification.EXTRA_TEXT_LINES)!!
         assertEquals("☐  Non", lines.single().toString())
         assertFalse(posted.publicVersion.extras.containsKey(android.app.Notification.EXTRA_TEXT_LINES))
-        assertEquals("Sumori", posted.publicVersion.extras.getString(android.app.Notification.EXTRA_TITLE))
+        assertEquals(BuildConfig.APP_NAME, posted.publicVersion.extras.getString(android.app.Notification.EXTRA_TITLE))
     }
 }

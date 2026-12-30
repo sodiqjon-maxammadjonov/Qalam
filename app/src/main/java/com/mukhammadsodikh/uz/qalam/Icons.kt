@@ -2,6 +2,7 @@ package com.mukhammadsodikh.uz.qalam
 
 internal val glyphs =
     mapOf(
+        "telegram" to R.drawable.ic_telegram,
         "house" to R.drawable.ic_house,
         "notebooktext" to R.drawable.ic_notebooktext,
         "wallet" to R.drawable.ic_wallet,

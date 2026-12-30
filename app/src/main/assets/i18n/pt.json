@@ -1,4 +1,5 @@
 {
+  "licenses": "Licenças",
   "about": "Sobre",
   "accent": "acento colorido",
   "account": "Conta",
@@ -34,7 +35,7 @@
   "balance": "Saldo total",
   "balanceHint": "Dinheiro em todas as contas, incluindo balanços de abertura. entradas sem uma conta afetam apenas relatórios.",
   "base": "Moeda principal",
-  "billAlert": "Pagamento a vencer. Confira no Sumori.",
+  "billAlert": "Pagamento a vencer. Confira no {appName}.",
   "billHint": "Um custo é criado somente após a confirmação do pagamento.",
   "bills": "Contas e utilidades",
   "budget": "Orçamento",
@@ -212,7 +213,7 @@
   "noRead": "Não há preços encontrados.Entre a quantidade ou tente outra foto.",
   "none": "Nenhum",
   "note": "Nota",
-  "noteAlert": "Chegou a hora do lembrete. Toque para abrir o Sumori.",
+  "noteAlert": "Chegou a hora do lembrete. Toque para abrir o {appName}.",
   "noteLock": "Lock Notas",
   "notebook": "Apenas notas",
   "notes": "Notas",
@@ -226,6 +227,7 @@
   "oldest": "O mais velho primeiro",
   "onDevice": "Em seu dispositivo",
   "once": "Uma vez",
+  "openChannel": "Abrir canal",
   "open": "aberta",
   "opening": "Abertura do equilíbrio",
   "operations": "Transacções",
@@ -354,7 +356,7 @@
   "week": "Semana",
   "weekly": "Semanalmente",
   "widget": "Vídeo",
-  "widgetHint": "Adicione o widget Sumori da tela de casa do seu telefone.",
+  "widgetHint": "Adicione o widget {appName} da tela de casa do seu telefone.",
   "year": "Ano",
   "yearly": "Anualidade"
 }

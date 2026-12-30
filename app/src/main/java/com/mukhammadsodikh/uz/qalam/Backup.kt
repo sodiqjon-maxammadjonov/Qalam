@@ -342,7 +342,7 @@ fun exportExcel(d: Ledger, out: OutputStream) {
         link("xl/_rels/workbook.xml.rels", "worksheet", "worksheets/sheet1.xml")
         xml(
             "xl/workbook.xml",
-            """<workbook xmlns="$sheet" xmlns:r="$rel"><sheets><sheet name="Sumori" sheetId="1" r:id="rId1"/></sheets></workbook>""",
+            """<workbook xmlns="$sheet" xmlns:r="$rel"><sheets><sheet name="${BuildConfig.APP_NAME}" sheetId="1" r:id="rId1"/></sheets></workbook>""",
         )
         zip.putNextEntry(ZipEntry("xl/worksheets/sheet1.xml"))
         val writer = zip.bufferedWriter()

@@ -43,7 +43,7 @@ fun importFile(c: Context, uri: Uri): Attachment {
     val name =
         cr.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
             if (it.moveToFirst()) it.getString(0) else null
-        } ?: "Sumori"
+        } ?: BuildConfig.APP_NAME
     val key = id()
     val f = c.media(key)
     try {
@@ -315,7 +315,7 @@ private fun Ui.NoteCard(n: Note, featured: Boolean) {
     val swatch = noteColors.getOrElse(n.color) { card }
     val surface = when {
         n.cover > 0 || lock -> card
-        dark -> blend(card, swatch, .055f)
+        dark -> darkNoteColors.getOrElse(n.color) { card }
         else -> blend(card, swatch, .60f)
     }
     Panel(color = surface, pad = 0, gap = 0, click = { open(n) }) {

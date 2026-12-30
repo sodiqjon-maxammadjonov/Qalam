@@ -1,0 +1,28 @@
+Sumori Proprietary Software License
+
+Copyright (c) 2026 sodiqjon-maxammadjonov. All rights reserved.
+
+These terms cover the original Sumori source code, compiled software and
+original assets owned by the copyright holder. The copyright holder retains
+all rights not expressly granted here.
+
+You may install and run an authorized copy of the app for your own use.
+You retain your rights to your own notes, financial records and other data.
+
+Without prior written permission from the copyright holder, you may not
+copy the source code, modify or adapt the software, create derivative
+works, publish, redistribute, sublicense, sell, rent or commercially
+exploit the software, its source code or original assets, in whole or
+in part. This includes distributing modified builds under another name.
+
+These restrictions are subject to mandatory rights under applicable law
+and permissions granted under applicable hosting platform terms, including
+GitHub's terms for public repositories. They do not revoke prior valid
+licenses or affect rights in third-party material.
+
+Third-party components remain subject to their own licenses. Those
+licenses apply only to the respective components. See the notices in
+app/src/main/assets/licenses for the bundled license texts.
+
+For permission requests, contact the repository owner at
+https://github.com/sodiqjon-maxammadjonov

@@ -1,4 +1,5 @@
 {
+  "licenses": "Licencje",
   "about": "o",
   "accent": "kolor akcentowy",
   "account": "Konto",
@@ -34,7 +35,7 @@
   "balance": "Łączne saldo",
   "balanceHint": "Pieniądze na wszystkich kontach, w tym otwarcie bilansów. wpisy bez konta wpływają tylko na raporty.",
   "base": "Waluta główna",
-  "billAlert": "Zbliża się termin płatności. Sprawdź w Sumori.",
+  "billAlert": "Zbliża się termin płatności. Sprawdź w {appName}.",
   "billHint": "Koszty powstają dopiero po potwierdzeniu płatności.",
   "bills": "Rachunki i usługi",
   "budget": "Budżet",
@@ -212,7 +213,7 @@
   "noRead": "Nie znaleziono żadnych cen. Wprowadź kwotę lub spróbuj innej fotografii.",
   "none": "Brak",
   "note": "Notatka",
-  "noteAlert": "Czas na przypomnienie. Dotknij, aby otworzyć Sumori.",
+  "noteAlert": "Czas na przypomnienie. Dotknij, aby otworzyć {appName}.",
   "noteLock": "Lock notatki",
   "notebook": "Tylko notatki",
   "notes": "Notatki",
@@ -226,6 +227,7 @@
   "oldest": "Najstarszy pierwszy",
   "onDevice": "Na Twoim urządzeniu",
   "once": "Kiedyś",
+  "openChannel": "Otwórz kanał",
   "open": "Otwarte",
   "opening": "Otwarcie równowagi",
   "operations": "Transakcje",
@@ -354,7 +356,7 @@
   "week": "Tydzień",
   "weekly": "Tydzień",
   "widget": "Widgety",
-  "widgetHint": "Dodaj widget Sumori z ekranu domowego telefonu.",
+  "widgetHint": "Dodaj widget {appName} z ekranu domowego telefonu.",
   "year": "Rok",
   "yearly": "rocznie"
 }

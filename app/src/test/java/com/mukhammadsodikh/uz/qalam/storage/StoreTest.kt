@@ -34,7 +34,8 @@ class StoreTest {
             note = note.id, item = item.id, receipt = attachment,
             receiptItems = listOf(ReceiptLine("Non", "4000")))
         return Ledger(
-            ready = true, prefs = Prefs(base = "UZS", language = "uz", hidden = setOf("recent")),
+            ready = true, prefs = Prefs(base = "UZS", language = "uz", hidden = setOf("recent"),
+                categoryIcons = mapOf("Оила" to "house")),
             accounts = listOf(account), entries = listOf(tx, Entry(amount = "0.01")),
             notes = listOf(note, Note(title = "No alarm"), Note(archived = true, reminder = now())),
             budgets = listOf(Budget(limit = "7000")), goals = listOf(Goal(amount = "250.70")),

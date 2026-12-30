@@ -1,4 +1,5 @@
 {
+  "licenses": "Lisensi",
   "about": "Tentang",
   "accent": "Aksen warna",
   "account": "Rekening",
@@ -34,7 +35,7 @@
   "balance": "Total saldo",
   "balanceHint": "Uang dalam semua akun termasuk pembukaan saldo. entri tanpa akun hanya mempengaruhi laporan.",
   "base": "Mata uang utama",
-  "billAlert": "Pembayaran jatuh tempo. Periksa di Sumori.",
+  "billAlert": "Pembayaran jatuh tempo. Periksa di {appName}.",
   "billHint": "Biaya yang dihasilkan hanya setelah pengesahan pembayaran.",
   "bills": "Akun dan utilitas",
   "budget": "Anggaran",
@@ -212,7 +213,7 @@
   "noRead": "Tidak ada harga yang ditemukan. masukkan jumlah atau coba foto lain.",
   "none": "Tidak ada",
   "note": "Catatan",
-  "noteAlert": "Saatnya memeriksa pengingat. Ketuk untuk membuka Sumori.",
+  "noteAlert": "Saatnya memeriksa pengingat. Ketuk untuk membuka {appName}.",
   "noteLock": "Lock catatan",
   "notebook": "Catatan saja",
   "notes": "Catatan",
@@ -226,6 +227,7 @@
   "oldest": "Yang Tertua Pertama",
   "onDevice": "Pada perangkat Anda",
   "once": "Satu kali",
+  "openChannel": "Buka saluran",
   "open": "Terbuka",
   "opening": "Membuka Balance",
   "operations": "Transaksi",
@@ -354,7 +356,7 @@
   "week": "Minggu",
   "weekly": "mingguan",
   "widget": "Widget yang",
-  "widgetHint": "Tambah widget Sumori dari layar rumah ponsel Anda.",
+  "widgetHint": "Tambah widget {appName} dari layar rumah ponsel Anda.",
   "year": "Tahun",
   "yearly": "tahunan"
 }

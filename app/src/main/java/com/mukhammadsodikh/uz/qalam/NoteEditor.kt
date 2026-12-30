@@ -162,7 +162,7 @@ fun Ui.Write(page: Page) {
                     }
                     if (n.cover == 0) {
                         Section("color")
-                        Swatches(noteColors, n.color) { n = n.copy(color = it) }
+                        Swatches(if (dark) darkNoteColors else noteColors, n.color) { n = n.copy(color = it) }
                     }
                     Action("save", "check", act = ::save)
                 }

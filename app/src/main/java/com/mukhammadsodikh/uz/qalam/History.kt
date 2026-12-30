@@ -120,6 +120,7 @@ fun Ui.History(page: Page) {
                         listOf("all") + categories + d.custom,
                         "tags",
                         { if (it == "all") t("all") else cat(it) },
+                        optionIcon = ::categoryIcon,
                     ) {
                         category = it
                     }

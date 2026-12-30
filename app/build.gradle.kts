@@ -1,9 +1,24 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+}
+
+val metadata = Properties().apply {
+    rootProject.file("config/app.properties").reader(Charsets.UTF_8).use { load(it) }
+}
+fun metadataValue(key: String) = requireNotNull(metadata.getProperty(key)) { "Missing app property $key" }
+val displayName = metadataValue("name")
+val telegramUrl = metadataValue("telegramUrl")
+require(telegramUrl.matches(Regex("""https://t[.]me/[A-Za-z0-9_+/-]+"""))) {
+    "Use an HTTPS t.me channel URL in config/app.properties"
+}
+require(displayName.matches(Regex("""[\p{L}\p{N}][\p{L}\p{N} ._-]{0,30}"""))) {
+    "Use a short name suitable for Android labels, filenames and Excel sheets"
 }
 
 android {
@@ -14,10 +29,13 @@ android {
     defaultConfig {
         applicationId = "com.mukhammadsodikh.uz.qalam"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        minSdk = 26
-        targetSdk = 37
-        versionCode = providers.gradleProperty("sumoriCode").orNull?.toInt() ?: 5
-        versionName = "3.0.0"
+        minSdk = metadataValue("minSdk").toInt()
+        targetSdk = metadataValue("targetSdk").toInt()
+        versionCode = providers.gradleProperty("sumoriCode").orNull?.toInt() ?: metadataValue("versionCode").toInt()
+        versionName = metadataValue("versionName")
+        resValue("string", "app_name", displayName)
+        buildConfigField("String", "TELEGRAM_URL", "\"$telegramUrl\"")
+        buildConfigField("String", "APP_NAME", "\"$displayName\"")
     }
     buildTypes {
         release {
@@ -34,7 +52,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     androidResources { noCompress += "ogg" }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+        resValues = true
+    }
     testOptions { unitTests.isIncludeAndroidResources = true }
 }
 
