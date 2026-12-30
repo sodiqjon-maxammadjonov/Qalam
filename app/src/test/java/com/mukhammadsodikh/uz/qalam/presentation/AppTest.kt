@@ -164,6 +164,32 @@ class AppTest {
     }
 
     @Test
+    fun undoExpenseRestoresBalanceAndRefundLink() {
+        loaded()
+        val wallet = Account(name = "Karta", opening = "250000", currency = "UZS")
+        val expense = Entry(title = "Yo‘l", currency = "UZS", account = wallet.id, amount = "55000")
+        val refund = Entry(title = "Qaytim", type = INCOME, currency = "UZS", account = wallet.id,
+            amount = "5000", refundOf = expense.id)
+        val before = Ledger(ready = true, prefs = Prefs(language = "uz", base = "UZS"),
+            accounts = listOf(wallet), entries = listOf(refund, expense))
+        compose.runOnIdle {
+            b.commit(before)
+            b.go("entry", expense.id, expense)
+        }
+        compose.onNodeWithContentDescription("O‘chirish").performClick()
+        compose.onNodeWithText("O‘chirish").performClick()
+        compose.runOnIdle {
+            assertEquals("", b.data.entries.single().refundOf)
+            assertEquals("255000", b.data.balance(wallet).toPlainString())
+        }
+        compose.onNodeWithText("Qaytarish").performClick()
+        compose.runOnIdle {
+            assertEquals(before, b.data)
+            assertEquals("200000", b.data.balance(wallet).toPlainString())
+        }
+    }
+
+    @Test
     fun licenseScreenSeparatesAppRightsFromIconLicense() {
         loaded()
         compose.runOnIdle {
@@ -385,7 +411,7 @@ class AppTest {
                 Note(title = "Shaxsiy", locked = true, reminder = at - 60_000),
                 Note(title = "Kitobni qaytarish", reminder = at + 3_600_000),
             ),
-            bills = listOf(Bill(name = "Internet", date = at - 65_000)),
+            bills = listOf(Bill(name = "Internet", date = at - 65_000, amount = "55000", currency = "UZS")),
         )
         compose.runOnIdle { b.commit(book) }
         compose.waitUntil(20_000) { app.inbox.rows.value.size == 3 }
@@ -403,8 +429,10 @@ class AppTest {
             assertTrue(app.inbox.rows.value.all { it.read })
             assertTrue(Inbox(app).rows.value.all { it.read })
         }
-        compose.onNodeWithText("Rejalashtirilgan · 1").performClick()
+        compose.onNodeWithText("Rejalashtirilgan · 2").performClick()
         compose.onNodeWithText("Kitobni qaytarish").assertExists()
+        compose.onNodeWithText("Internet").assertExists()
+        compose.runOnIdle { assertTrue(b.data.entries.isEmpty()) }
         shot("scheduled-uz")
         compose.onNodeWithText("Kelganlar").performClick()
         compose.onNodeWithText("Xaridlar").performClick()
