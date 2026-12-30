@@ -1,13 +1,12 @@
 package com.mukhammadsodikh.uz.qalam.core.config
 
-import com.mukhammadsodikh.uz.qalam.BuildConfig
 
 /** Shared app metadata. Gradle supplies the build-specific values from config/app.properties. */
 internal object AppConfig {
     const val COPYRIGHT = "© 2026 sodiqjon-maxammadjonov"
 
-    val name: String = BuildConfig.APP_NAME
-    val versionName: String = BuildConfig.VERSION_NAME
-    val versionCode: Int = BuildConfig.VERSION_CODE
-    val telegramUrl: String = BuildConfig.TELEGRAM_URL
+    const val name: String = "Sumori"
+    const val versionName: String = "3.0.0"
+    const val versionCode: Int = 6
+    const val telegramUrl: String = "https://t.me/flutter_dev_nova"
 }
