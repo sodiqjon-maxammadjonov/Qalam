@@ -1,4 +1,8 @@
 {
+  "deleted": "Excluído",
+  "undo": "Desfazer",
+  "nextPayment": "Próximo pagamento",
+  "noDebit": "Nenhuma conta selecionada. A despesa será registrada sem alterar os saldos.",
   "licenses": "Licenças",
   "about": "Sobre",
   "accent": "acento colorido",

@@ -1,4 +1,8 @@
 {
+  "deleted": "Silindi",
+  "undo": "Geri al",
+  "nextPayment": "Sonraki ödeme",
+  "noDebit": "Hesap seçilmedi. Gider kaydedilecek ancak bakiye değişmeyecek.",
   "licenses": "Lisanslar",
   "about": "Hakkında",
   "accent": "Accent Renk",

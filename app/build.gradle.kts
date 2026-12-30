@@ -14,6 +14,9 @@ val metadata = Properties().apply {
 fun metadataValue(key: String) = requireNotNull(metadata.getProperty(key)) { "Missing app property $key" }
 val displayName = metadataValue("name")
 val telegramUrl = metadataValue("telegramUrl")
+val releaseVersion = metadataValue("versionName")
+val releaseCode = providers.gradleProperty("sumoriCode").orNull?.toInt()
+    ?: metadataValue("versionCode").toInt()
 require(telegramUrl.matches(Regex("""https://t[.]me/[A-Za-z0-9_+/-]+"""))) {
     "Use an HTTPS t.me channel URL in config/app.properties"
 }
@@ -31,11 +34,12 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = metadataValue("minSdk").toInt()
         targetSdk = metadataValue("targetSdk").toInt()
-        versionCode = providers.gradleProperty("sumoriCode").orNull?.toInt() ?: metadataValue("versionCode").toInt()
-        versionName = metadataValue("versionName")
+        versionCode = releaseCode
+        versionName = releaseVersion
         resValue("string", "app_name", displayName)
-        buildConfigField("String", "TELEGRAM_URL", "\"$telegramUrl\"")
-        buildConfigField("String", "APP_NAME", "\"$displayName\"")
+        resValue("string", "telegram_channel_url", telegramUrl)
+        resValue("string", "app_version_name", releaseVersion)
+        resValue("integer", "app_version_code", releaseCode.toString())
     }
     buildTypes {
         release {
@@ -54,7 +58,7 @@ android {
     androidResources { noCompress += "ogg" }
     buildFeatures {
         compose = true
-        buildConfig = true
+        buildConfig = false
         resValues = true
     }
     testOptions { unitTests.isIncludeAndroidResources = true }

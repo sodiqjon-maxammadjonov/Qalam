@@ -44,14 +44,21 @@ class AlarmDeliveryTest {
     @Test
     fun launcherKeepsItsDayBackgroundAndCardsHaveDistinctNightColors() {
         val app = RuntimeEnvironment.getApplication() as SumoriApp
+        val values = java.util.Properties().apply {
+            java.io.File("../config/app.properties").reader().use { load(it) }
+        }
+        assertEquals(values.getProperty("name"), AppConfig.name(app))
+        assertEquals(values.getProperty("versionName"), AppConfig.versionName(app))
+        assertEquals(values.getProperty("telegramUrl"), AppConfig.telegramUrl(app))
+        assertTrue(AppConfig.versionCode(app) > 0)
         for (mode in listOf(16, 32)) {
             val config = android.content.res.Configuration(app.resources.configuration)
             config.uiMode = mode
             val context = app.createConfigurationContext(config)
             val icon = context.getDrawable(R.mipmap.ic_launcher) as android.graphics.drawable.AdaptiveIconDrawable
             assertEquals(0xFFFFF2D6.toInt(), (icon.background as android.graphics.drawable.ColorDrawable).color)
-            assertEquals(AppConfig.name, context.getString(R.string.app_name))
-            assertTrue(Words(context, "uz")("widgetHint").contains(AppConfig.name))
+            assertEquals(AppConfig.name(app), context.getString(R.string.app_name))
+            assertTrue(Words(context, "uz")("widgetHint").contains(AppConfig.name(app)))
         }
         assertEquals(noteColors.size, darkNoteColors.distinct().size)
     }
@@ -117,6 +124,6 @@ class AlarmDeliveryTest {
         val lines = posted.extras.getCharSequenceArray(android.app.Notification.EXTRA_TEXT_LINES)!!
         assertEquals("☐  Non", lines.single().toString())
         assertFalse(posted.publicVersion.extras.containsKey(android.app.Notification.EXTRA_TEXT_LINES))
-        assertEquals(AppConfig.name, posted.publicVersion.extras.getString(android.app.Notification.EXTRA_TITLE))
+        assertEquals(AppConfig.name(app), posted.publicVersion.extras.getString(android.app.Notification.EXTRA_TITLE))
     }
 }

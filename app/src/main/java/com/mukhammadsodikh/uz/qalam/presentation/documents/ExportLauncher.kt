@@ -36,7 +36,7 @@ fun Ui.rememberExport(password: String = ""): (String, Note?) -> Unit {
                             when (job.format) {
                                 "SUMORI" -> backup(a, job.data, job.password, out)
                                 "CSV" -> exportCsv(job.data, out)
-                                "XLSX" -> exportExcel(job.data, out)
+                                "XLSX" -> exportExcel(job.data, out, AppConfig.name(a))
                                 else -> {
                                     val text =
                                         job.n?.plainText()
@@ -61,7 +61,7 @@ fun Ui.rememberExport(password: String = ""): (String, Note?) -> Unit {
                                                             "  " +
                                                             it.memo
                                                     })
-                                    report(text, job.format == "PNG", out)
+                                    report(text, job.format == "PNG", out, AppConfig.name(a))
                                 }
                             }
                         }
@@ -93,7 +93,7 @@ fun Ui.rememberExport(password: String = ""): (String, Note?) -> Unit {
                             .startAtDownloads()
                             .addCategory(Intent.CATEGORY_OPENABLE)
                             .setType(mime)
-                            .putExtra(Intent.EXTRA_TITLE, "${AppConfig.name}-$today." + format.lowercase())
+                            .putExtra(Intent.EXTRA_TITLE, "${AppConfig.name(a)}-$today." + format.lowercase())
                     )
                 }
                 .onFailure {

@@ -79,7 +79,7 @@ fun Ui.Settings(k: String) {
                         go("data")
                     }
                     Cell("shieldcheck", t("policy"), color = purple) { go("policy") }
-                    Cell("info", t("about"), "${AppConfig.name} ${AppConfig.versionName}", leaf) { go("about") }
+                    Cell("info", t("about"), "${AppConfig.name(a)} ${AppConfig.versionName(a)}", leaf) { go("about") }
                 }
                 TelegramChannel()
             }
@@ -149,7 +149,7 @@ fun Ui.Settings(k: String) {
             "about" -> {
                 Art(if (dark) 3 else 0, Modifier.fillMaxWidth().aspectRatio(2f).clip(corners))
                 Brand()
-                Tx(t("version") + " " + AppConfig.versionName)
+                Tx(t("version") + " " + AppConfig.versionName(a))
                 Tx(t("offline"), 14, c = sub)
                 Panel {
                     Cell("layoutdashboard", t("widget"), t("widgetHint"))

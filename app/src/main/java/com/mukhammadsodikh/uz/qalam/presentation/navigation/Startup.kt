@@ -9,6 +9,7 @@ import kotlinx.coroutines.*
 
 internal suspend fun SumoriApp.prepareStartup(ledger: Ledger) = withContext(Dispatchers.IO) {
     // Decode saved deliveries off the main thread before the first notification bell.
+    @Suppress("RETURN_VALUE_NOT_USED")
     inboxProvider.value
     val dark = when (ledger.prefs.theme) {
         "dark" -> true

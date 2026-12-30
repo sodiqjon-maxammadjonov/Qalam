@@ -1,4 +1,8 @@
 {
+  "deleted": "Verwijderd",
+  "undo": "Ongedaan maken",
+  "nextPayment": "Volgende betaling",
+  "noDebit": "Geen rekening gekozen. De uitgave wordt opgeslagen zonder het saldo te wijzigen.",
   "licenses": "Licenties",
   "about": "Over",
   "accent": "Accent kleur",

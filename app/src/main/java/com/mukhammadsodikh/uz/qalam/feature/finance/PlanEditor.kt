@@ -11,7 +11,7 @@ import com.mukhammadsodikh.uz.qalam.core.design.leaf
 import com.mukhammadsodikh.uz.qalam.domain.model.Account
 import com.mukhammadsodikh.uz.qalam.domain.model.Bill
 import com.mukhammadsodikh.uz.qalam.domain.model.Budget
-import com.mukhammadsodikh.uz.qalam.domain.model.Entry
+import com.mukhammadsodikh.uz.qalam.domain.model.paymentAccount
 import com.mukhammadsodikh.uz.qalam.domain.model.Goal
 import com.mukhammadsodikh.uz.qalam.domain.model.intervals
 import com.mukhammadsodikh.uz.qalam.domain.model.local
@@ -23,6 +23,7 @@ import com.mukhammadsodikh.uz.qalam.domain.model.plain
 import com.mukhammadsodikh.uz.qalam.domain.model.ratio
 import com.mukhammadsodikh.uz.qalam.domain.model.zero
 import com.mukhammadsodikh.uz.qalam.presentation.Ui
+import com.mukhammadsodikh.uz.qalam.presentation.deleteRecord
 import com.mukhammadsodikh.uz.qalam.presentation.components.AccountPick
 import com.mukhammadsodikh.uz.qalam.presentation.components.Action
 import com.mukhammadsodikh.uz.qalam.presentation.components.CategoryPick
@@ -54,8 +55,10 @@ fun Ui.PlanEditor(page: Page) {
     val initialG = remember { goal ?: Goal(currency = p.base) }
     val initialB = remember { budget ?: Budget(currency = p.base) }
     val initialP = remember {
+        val source = d.paymentAccount(p.base)
         bill
             ?: Bill(
+                account = source?.id.orEmpty(),
                 currency = p.base,
                 date =
                     if (id.startsWith("date:"))
@@ -85,7 +88,7 @@ fun Ui.PlanEditor(page: Page) {
         when {
             account != null && !used -> {
                 {
-                    b.commit(
+                    deleteRecord(
                         d.copy(
                             accounts = d.accounts - account,
                             prefs =
@@ -98,13 +101,13 @@ fun Ui.PlanEditor(page: Page) {
                 }
             }
             goal != null -> {
-                { b.commit(d.copy(goals = d.goals - goal)) }
+                { deleteRecord(d.copy(goals = d.goals - goal)) }
             }
             bill != null -> {
-                { b.commit(d.copy(bills = d.bills - bill)) }
+                { deleteRecord(d.copy(bills = d.bills - bill)) }
             }
             budget != null -> {
-                { b.commit(d.copy(budgets = d.budgets - budget)) }
+                { deleteRecord(d.copy(budgets = d.budgets - budget)) }
             }
             else -> null
         }
@@ -152,7 +155,9 @@ fun Ui.PlanEditor(page: Page) {
                     d.copy(budgets = d.budgets.filterNot { it.id == lim.id } + lim)
                 }
                 else -> {
-                    if (pay.name.isBlank() || !pay.amount.money(pay.currency)) return invalid()
+                    if (pay.name.isBlank() || !pay.amount.money(pay.currency) ||
+                        (pay.account.isNotBlank() && d.account(pay.account)?.currency != pay.currency)
+                    ) return invalid()
                     if (p.notify && pay.date > now()) a.notifyPermission()
                     d.copy(bills = d.bills.filterNot { it.id == pay.id } + pay)
                 }
@@ -196,22 +201,11 @@ fun Ui.PlanEditor(page: Page) {
                 Tx(t("dailyHint"), 14, c = sub)
             }
             else -> {
-                if (bill != null)
-                    Action("payNow", "circlecheck", enabled = !changed) {
-                        b.back()
-                        go(
-                            "entry",
-                            "bill:" + bill.id,
-                            Entry(
-                                title = bill.name,
-                                amount = bill.amount,
-                                currency = bill.currency,
-                                account = bill.account,
-                                category = bill.category,
-                                base = p.base,
-                            ),
-                        )
-                    }
+                if (bill != null) {
+                    var confirm by remember(bill) { mutableStateOf(false) }
+                    Action("payNow", "circlecheck", enabled = !changed) { confirm = true }
+                    if (confirm) PaymentConfirmation(bill, page) { confirm = false }
+                }
                 Field(pay.name, "name") { pay = pay.copy(name = it) }
                 Field(pay.amount, "amount", decimal = true) { pay = pay.copy(amount = it) }
                 if (p.mode == "full" || pay.account != "")
@@ -229,6 +223,7 @@ fun Ui.PlanEditor(page: Page) {
                 }
                 DeliveryStatus(reminderAccess(), pay.date)
                 Pick("repeat", pay.repeat, intervals, "repeat") { pay = pay.copy(repeat = it) }
+                pay.next()?.let { Tx(t("nextPayment") + " · " + date(it.date, "d MMM yyyy, HH:mm"), 14, true, link) }
                 Tx(t("billHint"), 14, c = sub)
             }
         }

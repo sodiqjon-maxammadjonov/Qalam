@@ -10,7 +10,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.text.*
-import com.mukhammadsodikh.uz.qalam.core.config.AppConfig
 import com.mukhammadsodikh.uz.qalam.core.design.blue
 import com.mukhammadsodikh.uz.qalam.core.design.ink
 import java.io.OutputStream
@@ -27,9 +26,9 @@ private fun layout(body: String, w: Int, font: Float): StaticLayout {
         .build()
 }
 
-private fun header(c: PaperCanvas, font: Float) {
+private fun header(c: PaperCanvas, font: Float, appName: String) {
     c.drawText(
-        AppConfig.name,
+        appName,
         font * 2,
         font * 2.9f,
         TextPaint(1).apply {
@@ -40,7 +39,7 @@ private fun header(c: PaperCanvas, font: Float) {
     )
 }
 
-fun report(body: String, png: Boolean, out: OutputStream) {
+fun report(body: String, png: Boolean, out: OutputStream, appName: String) {
     if (png) {
         val text = layout(body, 948, 36f)
         require(text.height <= 7650)
@@ -49,7 +48,7 @@ fun report(body: String, png: Boolean, out: OutputStream) {
         try {
             val canvas = PaperCanvas(bitmap)
             canvas.drawColor(0xFFFFF2D6.toInt())
-            header(canvas, 36f)
+            header(canvas, 36f, appName)
             canvas.translate(66f, 169f)
             text.draw(canvas)
             check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, out))
@@ -68,7 +67,7 @@ fun report(body: String, png: Boolean, out: OutputStream) {
                 while (end < text.lineCount && text.getLineBottom(end) - top < 740) end++
                 val current = pdf.startPage(PdfDocument.PageInfo.Builder(595, 842, ++page).create())
                 val canvas = current.canvas
-                header(canvas, 14f)
+                header(canvas, 14f, appName)
                 canvas.translate(36f, 68f)
                 canvas.clipRect(0, 0, 523, text.getLineBottom(end - 1) - top)
                 canvas.translate(0f, -top.toFloat())

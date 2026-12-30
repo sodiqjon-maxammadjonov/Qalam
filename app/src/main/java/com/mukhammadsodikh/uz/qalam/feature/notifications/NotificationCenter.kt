@@ -25,11 +25,13 @@ import com.mukhammadsodikh.uz.qalam.core.design.mid
 import com.mukhammadsodikh.uz.qalam.core.i18n.title
 import com.mukhammadsodikh.uz.qalam.domain.model.local
 import com.mukhammadsodikh.uz.qalam.domain.model.now
+import com.mukhammadsodikh.uz.qalam.domain.model.num
 import com.mukhammadsodikh.uz.qalam.domain.reminders.Reminder
 import com.mukhammadsodikh.uz.qalam.domain.reminders.quietEnd
 import com.mukhammadsodikh.uz.qalam.domain.reminders.reminders
 import com.mukhammadsodikh.uz.qalam.platform.notifications.hasExactAccess
 import com.mukhammadsodikh.uz.qalam.presentation.Ui
+import com.mukhammadsodikh.uz.qalam.presentation.offerUndo
 import com.mukhammadsodikh.uz.qalam.presentation.components.Badge
 import com.mukhammadsodikh.uz.qalam.presentation.components.Confirm
 import com.mukhammadsodikh.uz.qalam.presentation.components.Empty
@@ -62,7 +64,9 @@ fun Ui.NotificationCenter() {
     }
     BackHandler(enabled = selection.isNotEmpty()) { clearSelection() }
     if (confirm) Confirm("deleteSure", "delete", { confirm = false }) {
-        inbox.delete(selection)
+        val removed = inbox.delete(selection)
+        val snapshot = b.data
+        if (removed.isNotEmpty()) offerUndo({ b.data === snapshot }) { inbox.restore(removed) }
         clearSelection()
     }
     val scroll = rememberLazyListState()
@@ -80,7 +84,8 @@ fun Ui.NotificationCenter() {
     }
     val scheduled = remember(d, clock, received) {
         val arrived = received.mapTo(hashSetOf()) { it.item.key }
-        d.reminders().filter { it.key !in arrived && quietEnd(it.time, p) > clock }
+        val at = maxOf(clock, received.firstOrNull()?.received ?: clock)
+        d.reminders(at, upcoming = true).filter { it.key !in arrived && quietEnd(it.time, p) > at }
             .sortedBy { quietEnd(it.time, p) }
     }
     val selected = b.selectedAlert
@@ -174,6 +179,8 @@ private fun Ui.MessageRow(
     onToggle: (() -> Unit)? = null,
     onOpen: () -> Unit,
 ) {
+    val bill = if (item.bill && p.mode != "notebook") d.bills.find { it.id == item.id } else null
+    val currentBill = bill?.takeIf { it.date <= item.time }
     val color = if (item.bill) warm else link
     val highlighted = unread || selected
     val status = t(if (planned) "scheduled" else if (unread) "unread" else "readStatus")
@@ -195,7 +202,8 @@ private fun Ui.MessageRow(
                 else {
                     onOpen()
                     if (item.bill) {
-                        if (p.mode != "notebook" && d.bills.any { it.id == item.id }) go("bill", item.id)
+                        if (currentBill != null) go("bill", currentBill.id)
+                        else if (p.mode != "notebook") go("payments")
                     } else d.note(item.id)?.takeIf { it.active }?.let { open(it) }
                 }
             },
@@ -208,6 +216,10 @@ private fun Ui.MessageRow(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Tx(t(item.kind), 13, true, color)
                 Tx(item.title(d, t), 17, highlighted, lines = 3)
+                if (currentBill != null) {
+                    Tx(fmt(currentBill.amount.num(), currentBill.currency) + " · " + t(currentBill.repeat),
+                        14, true, color)
+                }
                 Tx(stamp, 13, c = sub)
                 if (planned && time != item.time)
                     Tx(t("quiet") + " · " + date(item.time, "d MMM, HH:mm"), 13, c = warm)

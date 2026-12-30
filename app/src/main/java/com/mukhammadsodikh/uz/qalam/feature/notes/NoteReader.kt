@@ -32,6 +32,7 @@ import com.mukhammadsodikh.uz.qalam.domain.model.plainText
 import com.mukhammadsodikh.uz.qalam.domain.model.ratio
 import com.mukhammadsodikh.uz.qalam.domain.model.zero
 import com.mukhammadsodikh.uz.qalam.presentation.Ui
+import com.mukhammadsodikh.uz.qalam.presentation.deleteRecord
 import com.mukhammadsodikh.uz.qalam.presentation.components.Action
 import com.mukhammadsodikh.uz.qalam.presentation.components.AttachmentRow
 import com.mukhammadsodikh.uz.qalam.presentation.components.Cell
@@ -64,7 +65,7 @@ fun Ui.Read(id: String) {
     val saveFile = rememberExport()
     var confirm by remember { mutableStateOf(false) }
     if (confirm) Confirm("deleteSure", "delete", { confirm = false }) {
-        b.commit(d.removeNote(note.id))
+        deleteRecord(d.removeNote(note.id))
         b.back()
     }
 
@@ -125,7 +126,7 @@ fun Ui.Read(id: String) {
                 NoteActions(note, saveFile) {
                     if (note.trash > 0) confirm = true
                     else {
-                        b.put(note.copy(trash = now()))
+                        deleteRecord(d.copy(notes = d.notes.map { if (it.id == id) it.copy(trash = now()) else it }))
                         b.back()
                     }
                 }

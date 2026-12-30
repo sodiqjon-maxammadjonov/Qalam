@@ -30,7 +30,7 @@ class ArchitectureTest {
                 val name = line.removePrefix("import ")
                 val message = "$path imports $name"
                 if (name == "$base.BuildConfig" || name.startsWith("$base.BuildConfig.")) {
-                    assertEquals(message, "core/config/AppConfig.kt", path)
+                    throw AssertionError("$path must read metadata from AppConfig")
                 }
                 if (path.startsWith("domain/")) {
                     assertTrue(message, listOf("java.", "kotlin.", "kotlinx.", "$base.domain.").any(name::startsWith))

@@ -1,4 +1,8 @@
 {
+  "deleted": "Suppression effectuée",
+  "undo": "Annuler",
+  "nextPayment": "Prochain paiement",
+  "noDebit": "Aucun compte sélectionné. La dépense sera enregistrée sans modifier les soldes.",
   "licenses": "Licences",
   "about": "à propos",
   "accent": "Accent coloré",

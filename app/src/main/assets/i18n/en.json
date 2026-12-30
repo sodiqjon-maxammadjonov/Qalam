@@ -1,4 +1,8 @@
 {
+  "deleted": "Deleted",
+  "undo": "Undo",
+  "nextPayment": "Next payment",
+  "noDebit": "No account selected. The expense will not change any account balance.",
   "licenses": "Licenses",
   "about": "About",
   "accent": "Accent color",

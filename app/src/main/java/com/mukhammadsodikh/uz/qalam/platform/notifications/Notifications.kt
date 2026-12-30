@@ -21,7 +21,7 @@ import com.mukhammadsodikh.uz.qalam.domain.model.num
 import com.mukhammadsodikh.uz.qalam.domain.model.valid
 import com.mukhammadsodikh.uz.qalam.domain.reminders.DAY_MS
 import com.mukhammadsodikh.uz.qalam.domain.reminders.Reminder
-import com.mukhammadsodikh.uz.qalam.domain.reminders.deadline
+import com.mukhammadsodikh.uz.qalam.domain.reminders.nextAlert
 import com.mukhammadsodikh.uz.qalam.domain.reminders.quietEnd
 import com.mukhammadsodikh.uz.qalam.domain.reminders.reminders
 import com.mukhammadsodikh.uz.qalam.domain.reminders.sounds
@@ -114,7 +114,7 @@ private fun deliver(c: Context, d: Ledger, at: Long, items: List<Reminder>, inbo
                 val public = NotificationCompat.Builder(c, channel)
                     .setSmallIcon(R.drawable.ic_notification)
                     .setColor(color)
-                    .setContentTitle(AppConfig.name)
+                    .setContentTitle(AppConfig.name(c))
                     .setContentText(t(item.kind))
                     .build()
                 val notification =
@@ -154,8 +154,8 @@ private fun deliver(c: Context, d: Ledger, at: Long, items: List<Reminder>, inbo
 fun schedule(c: Context, d: Ledger) {
     val alarm = c.getSystemService(AlarmManager::class.java)
     val at = now()
-    val items = d.reminders()
-    val next = items.deadline(d.prefs, at)
+    val items = d.reminders(at)
+    val next = nextAlert(d, at)
     val pending =
         PendingIntent.getBroadcast(
             c,
@@ -175,7 +175,7 @@ fun schedule(c: Context, d: Ledger) {
             }
         } else alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pending)
     } catch (e: RuntimeException) {
-        android.util.Log.w(AppConfig.name, "Unable to register the next reminder", e)
+        android.util.Log.w(AppConfig.name(c), "Unable to register the next reminder", e)
     }
     val inbox = (c.applicationContext as SumoriApp).inbox
     inbox.refresh(d, items, at)

@@ -7,7 +7,6 @@ import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.graphics.Typeface
-import com.mukhammadsodikh.uz.qalam.core.config.AppConfig
 import kotlin.math.*
 
 /** A single frame clock drives the bird, the folds and the opening in the paper. */
@@ -17,6 +16,7 @@ internal class FlightScene(
     private val dp: Float,
     private val icon: IconFrame,
     font: Typeface,
+    private val appName: String,
     private val night: Boolean = false,
     private val systemNight: Boolean = night,
 ) {
@@ -159,7 +159,7 @@ internal class FlightScene(
         val baseline =
             min(h - lettering.textSize * .52f, anchorY + 20f * u + lettering.textSize * .72f)
         if (lettering.alpha > 0)
-            canvas.drawText(AppConfig.name, anchorX, baseline + (1 - appear) * 14f * dp, lettering)
+            canvas.drawText(appName, anchorX, baseline + (1 - appear) * 14f * dp, lettering)
         canvas.restoreToCount(state)
         if (opening > 0f) {
             val amount = ease(opening, 0f, .04f) * (1f - ease(opening, .85f, 1f))

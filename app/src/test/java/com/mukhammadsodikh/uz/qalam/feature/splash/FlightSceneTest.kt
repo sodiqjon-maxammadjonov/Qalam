@@ -33,6 +33,7 @@ class FlightSceneTest {
                     frame.side / 288f,
                     frame,
                     Typeface.DEFAULT_BOLD,
+                    appName = "Test",
                 )
             val dashboard = Color.rgb(13, 21, 38)
             val samples = IntArray(w * h)

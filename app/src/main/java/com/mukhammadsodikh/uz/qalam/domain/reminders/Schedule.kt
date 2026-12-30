@@ -6,7 +6,7 @@ import com.mukhammadsodikh.uz.qalam.domain.model.local
 import com.mukhammadsodikh.uz.qalam.domain.model.millis
 
 fun nextAlert(data: Ledger, after: Long): Long? =
-    data.reminders().deadline(data.prefs, after)
+    if (!data.prefs.notify) null else data.reminders(after, upcoming = true).deadline(data.prefs, after)
 
 internal fun List<Reminder>.deadline(p: Prefs, after: Long): Long? {
     if (!p.notify) return null

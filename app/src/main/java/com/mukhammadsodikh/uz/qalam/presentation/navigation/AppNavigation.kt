@@ -27,6 +27,7 @@ import com.mukhammadsodikh.uz.qalam.feature.settings.Settings
 import com.mukhammadsodikh.uz.qalam.feature.statistics.Stats
 import com.mukhammadsodikh.uz.qalam.feature.transactions.EntryEditor
 import com.mukhammadsodikh.uz.qalam.presentation.Ui
+import com.mukhammadsodikh.uz.qalam.presentation.UndoBar
 
 @Composable
 fun Ui.Shell() {
@@ -135,5 +136,7 @@ fun Ui.Shell() {
                 Dock()
             }
         }
+        UndoBar(Modifier.align(Alignment.BottomCenter).widthIn(max = 540.dp)
+            .padding(bottom = if (root) dockHeight else 0.dp))
     }
 }

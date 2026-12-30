@@ -14,6 +14,6 @@ import com.mukhammadsodikh.uz.qalam.presentation.Ui
 fun Ui.Brand() {
     Line(gap = 5) {
         Image(painterResource(R.drawable.swallow), null, Modifier.size(39.dp))
-        Big(AppConfig.name, 27, fg, Modifier.weight(1f, false))
+        Big(AppConfig.name(a), 27, fg, Modifier.weight(1f, false))
     }
 }

@@ -19,7 +19,7 @@ fun importFile(c: Context, uri: Uri): Attachment {
     val name =
         cr.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
             if (it.moveToFirst()) it.getString(0) else null
-        } ?: AppConfig.name
+        } ?: AppConfig.name(c)
     val key = id()
     val f = c.media(key)
     try {

@@ -17,6 +17,7 @@ import com.mukhammadsodikh.uz.qalam.core.design.ink
 import com.mukhammadsodikh.uz.qalam.core.design.mid
 import com.mukhammadsodikh.uz.qalam.domain.model.categories
 import com.mukhammadsodikh.uz.qalam.presentation.Ui
+import com.mukhammadsodikh.uz.qalam.presentation.deleteRecord
 import com.mukhammadsodikh.uz.qalam.presentation.components.Action
 import com.mukhammadsodikh.uz.qalam.presentation.components.Badge
 import com.mukhammadsodikh.uz.qalam.presentation.components.Cell
@@ -92,7 +93,7 @@ internal fun Ui.CategorySettings() {
                     if (d.entries.any { it.category == name || it.category2 == name } ||
                         d.budgets.any { it.category == name } || d.bills.any { it.category == name })
                         b.notice = "inUse"
-                    else b.commit(d.copy(custom = d.custom - name,
+                    else deleteRecord(d.copy(custom = d.custom - name,
                         prefs = p.copy(categoryIcons = p.categoryIcons - name)))
                 }
             }
