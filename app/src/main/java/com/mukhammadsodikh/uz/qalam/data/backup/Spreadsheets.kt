@@ -1,6 +1,5 @@
 package com.mukhammadsodikh.uz.qalam.data.backup
 
-import com.mukhammadsodikh.uz.qalam.core.config.AppConfig
 import com.mukhammadsodikh.uz.qalam.domain.model.EXPENSE
 import com.mukhammadsodikh.uz.qalam.domain.model.Entry
 import com.mukhammadsodikh.uz.qalam.domain.model.INCOME
@@ -168,7 +167,7 @@ fun parseCsv(raw: String, d: Ledger): Ledger {
     return d.copy(entries = entries.filterNot { it.copy(id = "") in known } + d.entries)
 }
 
-fun exportExcel(d: Ledger, out: OutputStream) {
+fun exportExcel(d: Ledger, out: OutputStream, appName: String) {
     ZipOutputStream(out).use { zip ->
         fun xml(path: String, content: String) = zip.part(path, content.encodeToByteArray())
         val ns = "http://schemas.openxmlformats.org"
@@ -187,7 +186,7 @@ fun exportExcel(d: Ledger, out: OutputStream) {
         link("xl/_rels/workbook.xml.rels", "worksheet", "worksheets/sheet1.xml")
         xml(
             "xl/workbook.xml",
-            """<workbook xmlns="$sheet" xmlns:r="$rel"><sheets><sheet name="${AppConfig.name}" sheetId="1" r:id="rId1"/></sheets></workbook>""",
+            """<workbook xmlns="$sheet" xmlns:r="$rel"><sheets><sheet name="${appName}" sheetId="1" r:id="rId1"/></sheets></workbook>""",
         )
         zip.putNextEntry(ZipEntry("xl/worksheets/sheet1.xml"))
         val writer = zip.bufferedWriter()

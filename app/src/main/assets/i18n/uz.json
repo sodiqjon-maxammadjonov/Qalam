@@ -1,4 +1,8 @@
 {
+  "deleted": "O‘chirildi",
+  "undo": "Qaytarish",
+  "nextPayment": "Keyingi to‘lov",
+  "noDebit": "Hisob tanlanmagan. Xarajat yoziladi, hisob qoldig‘i o‘zgarmaydi.",
   "licenses": "Litsenziyalar",
   "about": "Ilova haqida",
   "accent": "Asosiy rang",

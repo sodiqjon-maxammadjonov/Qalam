@@ -101,6 +101,13 @@ class AppTest {
         compose.onNodeWithText("Xabar 2").performTouchInput { longClick() }
         compose.onNodeWithContentDescription("Hammasini o‘qilgan deb belgilash").performClick()
         compose.runOnIdle { assertTrue(app.inbox.rows.value.single().read) }
+        compose.onNodeWithText("Qaytarish").performClick()
+        compose.runOnIdle {
+            assertEquals(3, app.inbox.rows.value.size)
+            assertTrue(app.inbox.rows.value.single { it.item.id == notes.last().id }.read)
+            assertEquals(2, app.inbox.rows.value.count { !it.read })
+            assertEquals(app.inbox.rows.value, Inbox(app).rows.value)
+        }
     }
 
     @Test
@@ -126,6 +133,60 @@ class AppTest {
             assertTrue(b.p.categoryIcons.isEmpty())
             assertTrue(b.data.custom.isEmpty())
         }
+        compose.onNodeWithText("O‘chirildi").assertExists()
+        shot("undo-category")
+        compose.onNodeWithText("Qaytarish").performClick()
+        compose.runOnIdle {
+            assertEquals(listOf("Kafe"), b.data.custom)
+            assertEquals("gift", b.p.categoryIcons["Kafe"])
+        }
+    }
+
+    @Test
+    fun paymentReviewDoesNotDebitUntilConfirmed() {
+        loaded()
+        val wallet = Account(name = "Karta", opening = "250000", currency = "UZS")
+        val bill = Bill(name = "Internet", date = now() + 3600000, amount = "55000", currency = "UZS")
+        compose.runOnIdle {
+            b.commit(Ledger(ready = true, prefs = Prefs(language = "uz", base = "UZS",
+                defaultAccount = wallet.id), accounts = listOf(wallet), bills = listOf(bill)))
+            b.go("bill", bill.id)
+        }
+        compose.onNodeWithText("To‘lovni tasdiqlash").performClick()
+        compose.onNodeWithText("Karta · UZS").assertExists()
+        compose.runOnIdle { assertTrue(b.data.entries.isEmpty()) }
+        compose.onNodeWithText("Xarajatni yozish").performClick()
+        compose.runOnIdle {
+            assertEquals(1, b.data.entries.size)
+            assertEquals("195000", b.data.balance(wallet).toPlainString())
+            assertEquals(bill.next(), b.data.bills.single())
+        }
+    }
+
+    @Test
+    fun undoExpenseRestoresBalanceAndRefundLink() {
+        loaded()
+        val wallet = Account(name = "Karta", opening = "250000", currency = "UZS")
+        val expense = Entry(title = "Yo‘l", currency = "UZS", account = wallet.id, amount = "55000")
+        val refund = Entry(title = "Qaytim", type = INCOME, currency = "UZS", account = wallet.id,
+            amount = "5000", refundOf = expense.id)
+        val before = Ledger(ready = true, prefs = Prefs(language = "uz", base = "UZS"),
+            accounts = listOf(wallet), entries = listOf(refund, expense))
+        compose.runOnIdle {
+            b.commit(before)
+            b.go("entry", expense.id, expense)
+        }
+        compose.onNodeWithContentDescription("O‘chirish").performClick()
+        compose.onNodeWithText("O‘chirish").performClick()
+        compose.runOnIdle {
+            assertEquals("", b.data.entries.single().refundOf)
+            assertEquals("255000", b.data.balance(wallet).toPlainString())
+        }
+        compose.onNodeWithText("Qaytarish").performClick()
+        compose.runOnIdle {
+            assertEquals(before, b.data)
+            assertEquals("200000", b.data.balance(wallet).toPlainString())
+        }
     }
 
     @Test
@@ -137,7 +198,7 @@ class AppTest {
         }
         compose.onNodeWithText("Litsenziyalar").performScrollTo().performClick()
         shot("licenses-uz")
-        compose.onNodeWithText(AppConfig.name).performClick()
+        compose.onNodeWithText(AppConfig.name(app)).performClick()
         compose.waitUntil(15000) {
             compose.onAllNodesWithText("All rights reserved", substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
@@ -158,13 +219,13 @@ class AppTest {
             b.go("settings")
         }
         compose.onNodeWithText("Kanalni ochish").performScrollTo()
-        compose.onNodeWithText(AppConfig.telegramUrl).assertDoesNotExist()
+        compose.onNodeWithText(AppConfig.telegramUrl(app)).assertDoesNotExist()
         shot("telegram-uz")
         compose.onNodeWithText("Kanalni ochish").performClick()
         compose.runOnIdle {
             val intent = org.robolectric.Shadows.shadowOf(compose.activity).nextStartedActivity
             assertEquals(android.content.Intent.ACTION_VIEW, intent.action)
-            assertEquals(AppConfig.telegramUrl, intent.dataString)
+            assertEquals(AppConfig.telegramUrl(app), intent.dataString)
         }
     }
 
@@ -173,7 +234,7 @@ class AppTest {
         loaded()
         shot("welcome")
         compose.onNodeWithText("Начать").performScrollTo().performClick()
-        compose.onNodeWithText(AppConfig.name).assertExists()
+        compose.onNodeWithText(AppConfig.name(app)).assertExists()
         compose.onNodeWithContentDescription("Добавить").performClick()
         compose.onNodeWithText("Новая заметка").performClick()
         compose.onNodeWithText("Заголовок").performTextInput("Nord")
@@ -298,13 +359,13 @@ class AppTest {
         }
         val export = ByteArrayOutputStream()
         val file = Attachment(id(), "Note.txt", "text/plain")
-        c.media(file.key).writeText(AppConfig.name)
+        c.media(file.key).writeText(AppConfig.name(app))
         val db = sample.copy(notes = listOf(n.copy(files = listOf(file))))
         backup(c, db, "example pass", export)
         val restored = restore(c, "example pass", export.toByteArray().inputStream())
-        assertEquals(AppConfig.name, c.media(restored.notes[0].files[0].key).readText())
+        assertEquals(AppConfig.name(app), c.media(restored.notes[0].files[0].key).readText())
         val xlsx = ByteArrayOutputStream()
-        exportExcel(sample, xlsx)
+        exportExcel(sample, xlsx, AppConfig.name(app))
         assertTrue(xlsx.size() > 500)
         System.getProperty("sumori.shots")?.let { dir ->
             File(dir, "test.xlsx").writeBytes(xlsx.toByteArray())
@@ -350,7 +411,7 @@ class AppTest {
                 Note(title = "Shaxsiy", locked = true, reminder = at - 60_000),
                 Note(title = "Kitobni qaytarish", reminder = at + 3_600_000),
             ),
-            bills = listOf(Bill(name = "Internet", date = at - 65_000)),
+            bills = listOf(Bill(name = "Internet", date = at - 65_000, amount = "55000", currency = "UZS")),
         )
         compose.runOnIdle { b.commit(book) }
         compose.waitUntil(20_000) { app.inbox.rows.value.size == 3 }
@@ -368,8 +429,10 @@ class AppTest {
             assertTrue(app.inbox.rows.value.all { it.read })
             assertTrue(Inbox(app).rows.value.all { it.read })
         }
-        compose.onNodeWithText("Rejalashtirilgan · 1").performClick()
+        compose.onNodeWithText("Rejalashtirilgan · 2").performClick()
         compose.onNodeWithText("Kitobni qaytarish").assertExists()
+        compose.onNodeWithText("Internet").assertExists()
+        compose.runOnIdle { assertTrue(b.data.entries.isEmpty()) }
         shot("scheduled-uz")
         compose.onNodeWithText("Kelganlar").performClick()
         compose.onNodeWithText("Xaridlar").performClick()

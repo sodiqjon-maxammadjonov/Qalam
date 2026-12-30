@@ -23,7 +23,7 @@ internal fun Ui.TelegramChannel() {
         else listOf(Color(0xFF086BA6), Color(0xFF2652AF))
     Line(
         press(Modifier.fillMaxWidth().clip(corners).background(Brush.linearGradient(colors))) {
-            val channel = android.net.Uri.parse(AppConfig.telegramUrl)
+            val channel = android.net.Uri.parse(AppConfig.telegramUrl(a))
             try {
                 a.startActivity(Intent(Intent.ACTION_VIEW, channel))
             } catch (_: android.content.ActivityNotFoundException) {

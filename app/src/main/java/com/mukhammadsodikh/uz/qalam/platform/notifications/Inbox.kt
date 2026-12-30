@@ -5,6 +5,7 @@ import android.content.Context
 import com.mukhammadsodikh.uz.qalam.data.serialization.json
 import com.mukhammadsodikh.uz.qalam.domain.model.Ledger
 import com.mukhammadsodikh.uz.qalam.domain.reminders.Delivery
+import com.mukhammadsodikh.uz.qalam.domain.reminders.HISTORY_SIZE
 import com.mukhammadsodikh.uz.qalam.domain.reminders.Reminder
 import com.mukhammadsodikh.uz.qalam.domain.reminders.mergeInbox
 import com.mukhammadsodikh.uz.qalam.domain.repository.ReminderInbox
@@ -33,9 +34,9 @@ internal class Inbox(private val c: Context) : ReminderInbox {
     // A due reminder is eligible for another refresh for a day. Suppress only the
     // deleted occurrence, so rescheduling the same note still delivers a new message.
     @Synchronized
-    override fun delete(keys: Set<String>) {
+    override fun delete(keys: Set<String>): List<Delivery> {
         val removed = state.value.filter { it.item.key in keys }
-        if (removed.isEmpty()) return
+        if (removed.isEmpty()) return emptyList()
         val updated = state.value.filterNot { it.item.key in keys }
         val dismissed = storage.getStringSet("dismissed", emptySet()).orEmpty() +
             removed.map { it.item.key }
@@ -43,6 +44,21 @@ internal class Inbox(private val c: Context) : ReminderInbox {
             .putString("rows", json.encodeToString(updated)).apply()
         state.value = updated
         removed.forEach { manager.cancel(it.item.key, NOTIFICATION_ID) }
+        return removed
+    }
+
+    @Synchronized
+    override fun restore(removed: List<Delivery>) {
+        if (removed.isEmpty()) return
+        val keys = removed.mapTo(hashSetOf()) { it.item.key }
+        val dismissed = storage.getStringSet("dismissed", emptySet()).orEmpty() - keys
+        // Keep new deliveries and changes to other messages made while the bar was visible.
+        val updated = (state.value + removed).distinctBy { it.item.key }
+            .sortedWith(compareByDescending<Delivery> { it.received }.thenByDescending { it.item.time })
+            .take(HISTORY_SIZE)
+        storage.edit().putStringSet("dismissed", dismissed)
+            .putString("rows", json.encodeToString(updated)).apply()
+        state.value = updated
     }
 
     @Synchronized

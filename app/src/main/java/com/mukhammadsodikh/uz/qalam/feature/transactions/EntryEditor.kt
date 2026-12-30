@@ -7,6 +7,7 @@ import com.mukhammadsodikh.uz.qalam.core.design.leaf
 import com.mukhammadsodikh.uz.qalam.domain.model.EXPENSE
 import com.mukhammadsodikh.uz.qalam.domain.model.INCOME
 import com.mukhammadsodikh.uz.qalam.domain.model.TRANSFER
+import com.mukhammadsodikh.uz.qalam.domain.model.confirmBill
 import com.mukhammadsodikh.uz.qalam.domain.model.digits
 import com.mukhammadsodikh.uz.qalam.domain.model.local
 import com.mukhammadsodikh.uz.qalam.domain.model.money
@@ -19,6 +20,8 @@ import com.mukhammadsodikh.uz.qalam.feature.receipts.ReceiptCamera
 import com.mukhammadsodikh.uz.qalam.feature.receipts.ReceiptDraft
 import com.mukhammadsodikh.uz.qalam.feature.receipts.ReceiptReview
 import com.mukhammadsodikh.uz.qalam.presentation.Ui
+import com.mukhammadsodikh.uz.qalam.presentation.deleteRecord
+import com.mukhammadsodikh.uz.qalam.presentation.undoDraft
 import com.mukhammadsodikh.uz.qalam.presentation.components.AccountPick
 import com.mukhammadsodikh.uz.qalam.presentation.components.Action
 import com.mukhammadsodikh.uz.qalam.presentation.components.AttachmentRow
@@ -46,6 +49,9 @@ fun Ui.EntryEditor(page: Page) {
     val initial = remember { page.seed ?: b.entry() }
     val editing = remember { d.entries.any { it.id == initial.id } }
     val billId = page.ref.takeIf { it.startsWith("bill:") }?.substringAfter(':').orEmpty()
+    val expectedBill = remember(page) {
+        if (billId.isEmpty()) null else b.data.bills.find { it.id == billId }
+    }
     val lockedType =
         billId != "" ||
             initial.refundOf != "" ||
@@ -177,7 +183,9 @@ fun Ui.EntryEditor(page: Page) {
             duplicate = true
             return
         }
-        b.commit(d.post(entry, billId))
+        val updated = if (billId.isEmpty()) b.data.post(entry)
+            else expectedBill?.let { b.data.confirmBill(it, entry) } ?: return invalid()
+        b.commit(updated)
         b.finishEditor()
     }
     if (calc) Calculator(e.currency, { calc = false }) { e = e.copy(amount = it) }
@@ -186,7 +194,7 @@ fun Ui.EntryEditor(page: Page) {
         if (!editing) null
         else {
             {
-                b.commit(
+                deleteRecord(
                     d.copy(
                         entries =
                             d.entries
@@ -235,6 +243,7 @@ fun Ui.EntryEditor(page: Page) {
                     )
             }
         }
+        if (billId.isNotEmpty() && e.account.isBlank()) Tx(t("noDebit"), 14, c = warm)
         if (!transfer)
             CurrencyField(e.currency) { code ->
                 manual = null
@@ -351,7 +360,12 @@ fun Ui.EntryEditor(page: Page) {
                 }
             }
             AttachmentRow(receipt) {
+                val rows = e.receiptItems
+                val discount = e.receiptDiscount
                 e = e.copy(receipt = null, receiptItems = emptyList(), receiptDiscount = "")
+                undoDraft {
+                    if (e.receipt == null) e = e.copy(receipt = receipt, receiptItems = rows, receiptDiscount = discount)
+                }
             }
         }
     }

@@ -34,20 +34,23 @@ data class Bill(
     val anchor: Int = 0,
     val originalMonth: Int = 0,
 ) {
-    fun next(): Bill? {
+    fun next(): Bill? = advance(1)
+
+    internal fun advance(periods: Long): Bill? {
+        if (periods == 0L) return this
         val d = date.local()
         val day = anchor.takeIf { it > 0 } ?: d.dayOfMonth
         val month = originalMonth.takeIf { it > 0 } ?: d.monthValue
         val next =
             when (repeat) {
-                "dailyRepeat" -> d.plusDays(1)
-                "weekly" -> d.plusWeeks(1)
+                "dailyRepeat" -> d.plusDays(periods)
+                "weekly" -> d.plusWeeks(periods)
                 "monthly" ->
-                    d.withDayOfMonth(1).plusMonths(1).let {
+                    d.withDayOfMonth(1).plusMonths(periods).let {
                         it.withDayOfMonth(minOf(day, it.toLocalDate().lengthOfMonth()))
                     }
                 "yearly" ->
-                    d.withDayOfMonth(1).plusYears(1).withMonth(month).let {
+                    d.withDayOfMonth(1).plusYears(periods).withMonth(month).let {
                         it.withDayOfMonth(minOf(day, it.toLocalDate().lengthOfMonth()))
                     }
                 else -> return null

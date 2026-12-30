@@ -2,6 +2,7 @@ package com.mukhammadsodikh.uz.qalam.domain.reminders
 
 import com.mukhammadsodikh.uz.qalam.domain.model.Ledger
 import com.mukhammadsodikh.uz.qalam.domain.model.Prefs
+import com.mukhammadsodikh.uz.qalam.domain.model.currentCycle
 import kotlinx.serialization.Serializable
 
 // References only. Resolve titles through the current ledger so locking a note also hides old alerts.
@@ -16,10 +17,17 @@ internal data class Reminder(val source: String, val time: Long) {
 @Serializable
 internal data class Delivery(val item: Reminder, val received: Long, val read: Boolean = false)
 
-internal fun Ledger.reminders(): List<Reminder> = buildList {
+internal fun Ledger.reminders(at: Long? = null, upcoming: Boolean = false): List<Reminder> = buildList {
     for (n in notes) if (n.active && n.reminder > 0) add(Reminder("n-" + n.id, n.reminder))
-    if (prefs.mode != "notebook")
-        for (bill in bills) if (bill.date > 0) add(Reminder("b-" + bill.id, bill.date))
+    if (prefs.mode == "notebook") return@buildList
+    for (bill in bills) {
+        if (bill.date <= 0) continue
+        val cycle = if (at == null) bill else bill.currentCycle(at)
+        val due = if (upcoming && at != null && quietEnd(cycle.date, prefs) <= at)
+            cycle.next() ?: continue
+        else cycle
+        add(Reminder("b-" + bill.id, due.date))
+    }
 }
 
 internal const val HISTORY_SIZE = 150

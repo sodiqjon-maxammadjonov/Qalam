@@ -18,6 +18,8 @@ import com.mukhammadsodikh.uz.qalam.domain.model.num
 import com.mukhammadsodikh.uz.qalam.domain.model.plain
 import com.mukhammadsodikh.uz.qalam.domain.model.valid
 import com.mukhammadsodikh.uz.qalam.presentation.Ui
+import com.mukhammadsodikh.uz.qalam.presentation.undoDraft
+import com.mukhammadsodikh.uz.qalam.presentation.reinsert
 import com.mukhammadsodikh.uz.qalam.presentation.components.Action
 import com.mukhammadsodikh.uz.qalam.presentation.components.AttachmentRow
 import com.mukhammadsodikh.uz.qalam.presentation.components.Cell
@@ -161,6 +163,7 @@ fun Ui.ReceiptReview(
                         }
                         Round("trash2", "delete", warm) {
                             draft = draft.copy(rows = draft.rows.filterNot { it.id == row.id })
+                            undoDraft { draft = draft.copy(rows = draft.rows.reinsert(index, row)) }
                         }
                     }
                     if (row.quantity.isNotEmpty() || row.unitPrice.isNotEmpty()) {

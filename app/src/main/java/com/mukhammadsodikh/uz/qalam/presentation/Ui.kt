@@ -30,6 +30,7 @@ class Ui(
     val today: LocalDate,
     ledger: State<Ledger>,
 ) {
+    internal var undo by mutableStateOf<UndoRequest?>(null)
     val d by ledger
 
     val p

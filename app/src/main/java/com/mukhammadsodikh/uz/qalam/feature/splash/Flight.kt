@@ -140,6 +140,7 @@ internal fun Flight(book: AppViewModel, handoff: SplashHandoff) {
                         density,
                         initial,
                         host.resources.getFont(R.font.manrope_bold),
+                        host.resources.getString(R.string.app_name),
                         night = night,
                         systemNight = systemNight,
                     )

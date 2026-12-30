@@ -1,4 +1,8 @@
 {
+  "deleted": "Eliminato",
+  "undo": "Annulla",
+  "nextPayment": "Prossimo pagamento",
+  "noDebit": "Nessun conto selezionato. La spesa non modificherà i saldi.",
   "licenses": "Licenze",
   "about": "di",
   "accent": "Il colore accento",

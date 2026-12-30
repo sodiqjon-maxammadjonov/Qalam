@@ -21,8 +21,8 @@ import kotlinx.coroutines.withContext
 
 private data class Notice(val name: String, val license: String, val file: String)
 
-private val notices = listOf(
-    Notice(AppConfig.name, AppConfig.COPYRIGHT, "Sumori.txt"),
+private fun licenseList(appName: String) = listOf(
+    Notice(appName, AppConfig.COPYRIGHT, "Sumori.txt"),
     Notice("Phosphor Icons", "MIT", "Phosphor.txt"),
     Notice("Manrope", "SIL Open Font License 1.1", "Manrope.txt"),
     Notice("Tesseract · tessdata_fast · ZXing", "Apache License 2.0", "Tessdata-Apache-2.0.txt"),
@@ -32,6 +32,7 @@ private val notices = listOf(
 @Composable
 internal fun Ui.Licenses() {
     var selected by rememberSaveable { mutableStateOf("") }
+    val notices = remember { licenseList(AppConfig.name(a)) }
     val owner = notices.first()
     Panel {
         Cell("shieldcheck", owner.name, owner.license) { selected = owner.file }

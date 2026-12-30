@@ -42,7 +42,8 @@ class ReminderTest {
         assertEquals(2, data.reminders().size)
         assertEquals(bill.date, nextAlert(data, at - 120_000))
         assertEquals(at, nextAlert(data, at - 1))
-        assertNull(nextAlert(data, at))
+        assertEquals(bill.next()!!.date, nextAlert(data, at))
+        assertNull(nextAlert(data.copy(bills = listOf(bill.copy(repeat = "once"))), at))
         assertNull(nextAlert(data.copy(prefs = Prefs(notify = false)), at - 120_000))
         assertEquals(at, nextAlert(data.copy(prefs = Prefs(mode = "notebook")), at - 120_000))
     }

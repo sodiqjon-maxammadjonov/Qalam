@@ -1,4 +1,8 @@
 {
+  "deleted": "Gelöscht",
+  "undo": "Rückgängig",
+  "nextPayment": "Nächste Zahlung",
+  "noDebit": "Kein Konto ausgewählt. Die Ausgabe ändert keinen Kontostand.",
   "licenses": "Lizenzen",
   "about": "über",
   "accent": "Accent Farbe",

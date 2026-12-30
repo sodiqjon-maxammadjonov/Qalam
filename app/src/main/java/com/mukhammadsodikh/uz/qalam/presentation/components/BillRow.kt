@@ -9,15 +9,18 @@ import com.mukhammadsodikh.uz.qalam.domain.model.num
 import com.mukhammadsodikh.uz.qalam.presentation.Ui
 
 @Composable
-fun Ui.BillRow(bill: Bill) {
-    val overdue = bill.date < today.millis()
+fun Ui.BillRow(bill: Bill, preview: Boolean = false) {
+    val overdue = !preview && bill.date < today.millis()
     Cell(
         "calendarclock",
         bill.name,
-        (if (overdue) t("overdue") + " · " else "") + date(bill.date, "d MMM, HH:mm"),
+        listOfNotNull(
+            if (preview) t("planned") else if (overdue) t("overdue") else null,
+            date(bill.date, "d MMM, HH:mm"),
+            t(bill.repeat).takeUnless { bill.repeat == "once" },
+        ).joinToString(" · "),
         if (overdue) orange else purple,
         fmt(bill.amount.num(), bill.currency),
-    ) {
-        go("bill", bill.id)
-    }
+        click = if (preview) null else ({ go("bill", bill.id) }),
+    )
 }

@@ -1,4 +1,8 @@
 {
+  "deleted": "Dihapus",
+  "undo": "Urungkan",
+  "nextPayment": "Pembayaran berikutnya",
+  "noDebit": "Tidak ada akun yang dipilih. Pengeluaran dicatat tanpa mengubah saldo.",
   "licenses": "Lisensi",
   "about": "Tentang",
   "accent": "Aksen warna",

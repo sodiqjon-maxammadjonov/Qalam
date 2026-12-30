@@ -25,6 +25,8 @@ import com.mukhammadsodikh.uz.qalam.domain.model.defaultReminder
 import com.mukhammadsodikh.uz.qalam.domain.model.money
 import com.mukhammadsodikh.uz.qalam.domain.model.now
 import com.mukhammadsodikh.uz.qalam.presentation.Ui
+import com.mukhammadsodikh.uz.qalam.presentation.undoDraft
+import com.mukhammadsodikh.uz.qalam.presentation.reinsert
 import com.mukhammadsodikh.uz.qalam.presentation.components.Action
 import com.mukhammadsodikh.uz.qalam.presentation.components.AttachmentRow
 import com.mukhammadsodikh.uz.qalam.presentation.components.Chip
@@ -128,7 +130,11 @@ fun Ui.Write(page: Page) {
                         Field(item.text, "task", Modifier.weight(1f)) {
                             replace(item.copy(text = it))
                         }
-                        Round("x", "remove") { n = n.copy(tasks = n.tasks - item) }
+                        Round("x", "remove") {
+                            val index = n.tasks.indexOf(item)
+                            n = n.copy(tasks = n.tasks - item)
+                            undoDraft { n = n.copy(tasks = n.tasks.reinsert(index, item)) }
+                        }
                     }
                     if (p.mode != "notebook")
                         Field(item.price, t("price") + " · " + n.currency, decimal = true) {
@@ -139,8 +145,11 @@ fun Ui.Write(page: Page) {
             item(key = "add") {
                 Action("addTask", "plus", secondary = true) { n = n.copy(tasks = n.tasks + Item()) }
             }
-            itemsIndexed(n.files, key = { i, file -> "file-" + file.key + "-" + i }) { _, file ->
-                AttachmentRow(file) { n = n.copy(files = n.files - file) }
+            itemsIndexed(n.files, key = { i, file -> "file-" + file.key + "-" + i }) { index, file ->
+                AttachmentRow(file) {
+                    n = n.copy(files = n.files.toMutableList().apply { removeAt(index) })
+                    undoDraft { n = n.copy(files = n.files.reinsert(index, file)) }
+                }
             }
             item(key = "options") {
                 Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {

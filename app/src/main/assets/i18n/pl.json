@@ -1,4 +1,8 @@
 {
+  "deleted": "Usunięto",
+  "undo": "Cofnij",
+  "nextPayment": "Następna płatność",
+  "noDebit": "Nie wybrano konta. Wydatek zostanie zapisany bez zmiany salda.",
   "licenses": "Licencje",
   "about": "o",
   "accent": "kolor akcentowy",

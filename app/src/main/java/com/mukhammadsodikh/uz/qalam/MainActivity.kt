@@ -108,7 +108,7 @@ class MainActivity : FragmentActivity() {
             )
         prompt.authenticate(
             BiometricPrompt.PromptInfo.Builder()
-                .setTitle(AppConfig.name)
+                .setTitle(AppConfig.name(this))
                 .setSubtitle(t("unlock"))
                 .setAllowedAuthenticators(flags)
                 .build()

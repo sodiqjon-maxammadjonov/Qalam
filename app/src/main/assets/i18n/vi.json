@@ -1,4 +1,8 @@
 {
+  "deleted": "Đã xóa",
+  "undo": "Hoàn tác",
+  "nextPayment": "Lần thanh toán tới",
+  "noDebit": "Chưa chọn tài khoản. Khoản chi sẽ được ghi lại mà không thay đổi số dư.",
   "licenses": "Giấy phép",
   "about": "Về",
   "accent": "accent màu",

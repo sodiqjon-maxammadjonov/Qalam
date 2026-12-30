@@ -18,6 +18,7 @@ import com.mukhammadsodikh.uz.qalam.core.design.mid
 import com.mukhammadsodikh.uz.qalam.core.design.purple
 import com.mukhammadsodikh.uz.qalam.domain.model.Entry
 import com.mukhammadsodikh.uz.qalam.domain.model.INCOME
+import com.mukhammadsodikh.uz.qalam.domain.model.inMonth
 import com.mukhammadsodikh.uz.qalam.domain.model.local
 import com.mukhammadsodikh.uz.qalam.domain.model.millis
 import com.mukhammadsodikh.uz.qalam.domain.model.num
@@ -137,7 +138,15 @@ fun Ui.Collection(key: String) {
                 val start = cursor.withDayOfMonth(1)
                 val shift = (start.dayOfWeek.value - (if (p.sunday) 0 else 1)) % 7
                 val range = span("month", cursor)
-                val billDates = remember(d.bills) { d.bills.mapTo(hashSetOf()) { it.date.local().toLocalDate() } }
+                val currentBills = remember(d.bills) { d.bills.associateBy { it.id } }
+                val calendarBills = remember(d.bills, start) {
+                    d.bills.flatMap { it.inMonth(start) }.sortedBy { it.date }
+                        .groupBy { it.date.local().toLocalDate() }
+                }
+                val calendarNotes = remember(d.notes, range) {
+                    d.notes.filter { it.active && it.reminder > 0 && it.reminder in range.start until range.end }
+                        .groupBy { it.reminder.local().toLocalDate() }
+                }
                 val groups =
                     remember(d, range) {
                         d.transactions(range).groupBy { it.date.local().dayOfMonth }
@@ -165,7 +174,7 @@ fun Ui.Collection(key: String) {
                                 val selected = cursor.dayOfMonth == n
                                 val marked =
                                     groups.containsKey(n) ||
-                                        target in billDates
+                                        target in calendarBills || target in calendarNotes
                                 Column(
                                     press(
                                             Modifier.weight(1f)
@@ -193,16 +202,13 @@ fun Ui.Collection(key: String) {
                     }
                 }
                 Section(date(day))
-                val bills = d.bills.filter { it.date.local().toLocalDate() == cursor }
-                val notes =
-                    d.notes.filter {
-                        it.active && it.reminder > 0 && it.reminder.local().toLocalDate() == cursor
-                    }
+                val bills = calendarBills[cursor].orEmpty()
+                val notes = calendarNotes[cursor].orEmpty()
                 val entries = groups[cursor.dayOfMonth].orEmpty()
                 Panel {
                     if (bills.isEmpty() && notes.isEmpty() && entries.isEmpty())
                         Tx(t("empty"), c = sub)
-                    bills.forEach { BillRow(it) }
+                    bills.forEach { BillRow(it, preview = currentBills[it.id] != it) }
                     notes.forEach { NoteRow(it) }
                     entries.forEach { EntryLine(it) }
                 }

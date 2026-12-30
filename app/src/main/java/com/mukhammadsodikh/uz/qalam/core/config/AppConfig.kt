@@ -1,12 +1,14 @@
 package com.mukhammadsodikh.uz.qalam.core.config
 
+import android.content.Context
+import com.mukhammadsodikh.uz.qalam.R
 
-/** Shared app metadata. Gradle supplies the build-specific values from config/app.properties. */
+/** Android resources and the manifest share the same config/app.properties values. */
 internal object AppConfig {
     const val COPYRIGHT = "© 2026 sodiqjon-maxammadjonov"
 
-    const val name: String = "Sumori"
-    const val versionName: String = "3.0.0"
-    const val versionCode: Int = 6
-    const val telegramUrl: String = "https://t.me/flutter_dev_nova"
+    fun name(context: Context): String = context.getString(R.string.app_name)
+    fun versionName(context: Context): String = context.getString(R.string.app_version_name)
+    fun versionCode(context: Context): Int = context.resources.getInteger(R.integer.app_version_code)
+    fun telegramUrl(context: Context): String = context.getString(R.string.telegram_channel_url)
 }

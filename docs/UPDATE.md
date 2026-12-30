@@ -27,7 +27,7 @@
 | Пакет Kotlin и `namespace` | `com.mukhammadsodikh.uz.qalam` |
 | `applicationId` для `debug` и `release` | `com.mukhammadsodikh.uz.qalam` |
 | `versionName` | `3.0.0` |
-| `versionCode` | `5` по умолчанию |
+| `versionCode` | `6` по умолчанию |
 
 В Play Console сверьте имя пакета и наибольший код версии по всем каналам, включая внутреннее тестирование. Android сверяет `applicationId` и подпись. Для локальной отладки удобнее использовать эмулятор, если на телефоне уже установлено приложение с другой подписью.
 

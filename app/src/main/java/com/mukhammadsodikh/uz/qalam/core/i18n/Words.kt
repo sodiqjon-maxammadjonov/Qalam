@@ -17,7 +17,7 @@ class Words(private val c: Context, lang: String) {
 
     private fun read(code: String) =
         JSONObject(c.assets.open("i18n/$code.json").bufferedReader().use {
-            it.readText().replace("{appName}", AppConfig.name)
+            it.readText().replace("{appName}", AppConfig.name(c))
         })
 
     private val map = runCatching { read(language) }.getOrElse { read("en") }

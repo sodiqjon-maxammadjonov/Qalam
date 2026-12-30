@@ -13,7 +13,7 @@ Android Studio’da **Project** oynasidan `app/src/main/java/com/mukhammadsodikh
 | Tezkor kiritish va chekni tekshirish | [quickentry](../app/src/main/java/com/mukhammadsodikh/uz/qalam/feature/quickentry/) va [receipts](../app/src/main/java/com/mukhammadsodikh/uz/qalam/feature/receipts/) |
 | Xabarlar ro‘yxati va eslatma sozlamalari | [NotificationCenter.kt](../app/src/main/java/com/mukhammadsodikh/uz/qalam/feature/notifications/NotificationCenter.kt) va [NotificationSettings.kt](../app/src/main/java/com/mukhammadsodikh/uz/qalam/feature/settings/NotificationSettings.kt) |
 | Eslatma vaqti va Android bildirishnomalari | [domain/reminders](../app/src/main/java/com/mukhammadsodikh/uz/qalam/domain/reminders/) va [platform/notifications](../app/src/main/java/com/mukhammadsodikh/uz/qalam/platform/notifications/) |
-| Sozlamalar, kategoriya, litsenziya va Masalan, mualliflik yozuvi oddiy Kotlin konstantasi sifatida `AppConfig.COPYRIGHT` da turadi. Nom va versiyani esa Gradle beradi. Telegram tugmasi | [feature/settings](../app/src/main/java/com/mukhammadsodikh/uz/qalam/feature/settings/) |
+| Sozlamalar, kategoriya, litsenziya va Telegram tugmasi | [feature/settings](../app/src/main/java/com/mukhammadsodikh/uz/qalam/feature/settings/) |
 | Boshlang‘ich animatsiya va tanishtiruv | [splash](../app/src/main/java/com/mukhammadsodikh/uz/qalam/feature/splash/) va [welcome](../app/src/main/java/com/mukhammadsodikh/uz/qalam/feature/welcome/) |
 | Zaxira nusxalari va eski Qalam ma’lumotlari | [feature/backup](../app/src/main/java/com/mukhammadsodikh/uz/qalam/feature/backup/), [data/backup](../app/src/main/java/com/mukhammadsodikh/uz/qalam/data/backup/), [data/migration](../app/src/main/java/com/mukhammadsodikh/uz/qalam/data/migration/) |
 | Sahifalar orasidagi o‘tishlar va umumiy tugmalar | [presentation/navigation](../app/src/main/java/com/mukhammadsodikh/uz/qalam/presentation/navigation/) va [presentation/components](../app/src/main/java/com/mukhammadsodikh/uz/qalam/presentation/components/) |
@@ -21,22 +21,32 @@ Android Studio’da **Project** oynasidan `app/src/main/java/com/mukhammadsodikh
 ## Ilova nomini qanday o‘zgartiraman?
 
 1. [config/app.properties](../config/app.properties) ichidagi `name` qiymatini o‘zgartiring. Yangi reliz uchun `versionName` va `versionCode` shu yerda. Agar yig‘ish buyrug‘ida `-PsumoriCode` berilsa, Gradle o‘sha raqamni ishlatadi.
-2. Android Studio’da **Sync Project with Gradle Files** ni bosing. [app/build.gradle.kts](../app/build.gradle.kts) nomdan `app_name` resursini va `BuildConfig.APP_NAME` maydonini yaratadi. Android Gradle plagini `BuildConfig.java` faylini yig‘ish vaqtida avtomatik yozadi. Uni qo‘lda tahrirlash kerak emas.
+2. Android Studio’da **Sync Project with Gradle Files** ni bosing. [app/build.gradle.kts](../app/build.gradle.kts) nom, versiya va Telegram manzilini Android resurslariga yozadi. Ilovaning versiyasi ham aynan shu qiymatlardan olinadi.
 3. Kotlin ekranlarida [AppConfig.kt](../app/src/main/java/com/mukhammadsodikh/uz/qalam/core/config/AppConfig.kt) obyektini import qiling. Masalan, sozlamalarda nom va versiyani shunday olasiz.
 
 ```kotlin
 import com.mukhammadsodikh.uz.qalam.core.config.AppConfig
 
-val label = "${AppConfig.name} ${AppConfig.versionName}"
+val label = "${AppConfig.name(context)} ${AppConfig.versionName(context)}"
 ```
 
-`AppConfig` qiymatlarni bir joydan o‘qish uchun xizmat qiladi. Masalan, mualliflik yozuvi oddiy Kotlin konstantasi sifatida `AppConfig.COPYRIGHT` da turadi. Nom va versiyani esa Gradle beradi. Telegram tugmasi `AppConfig.telegramUrl` dan foydalanadi. Sozlamalar faylidagi qiymatlar ilova ichida ko‘rinadi, shu sababli unga parol yoki maxfiy kalit yozmang.
+`AppConfig` qiymatlarni bir joydan o‘qish uchun xizmat qiladi. Masalan, mualliflik yozuvi oddiy Kotlin konstantasi sifatida `AppConfig.COPYRIGHT` da turadi. Nom va versiyani esa Gradle beradi. Telegram tugmasi `AppConfig.telegramUrl(context)` dan foydalanadi. Sozlamalar faylidagi qiymatlar ilova ichida ko‘rinadi, shu sababli unga parol yoki maxfiy kalit yozmang.
 
 ## Qayd saqlanganda nima bo‘ladi?
 
 - [NoteEditor](../app/src/main/java/com/mukhammadsodikh/uz/qalam/feature/notes/NoteEditor.kt) qaydni [AppViewModel](../app/src/main/java/com/mukhammadsodikh/uz/qalam/presentation/state/AppViewModel.kt) ga beradi. U `StateFlow<Ledger>` orqali yangi holatni e’lon qiladi. Compose yangilanishni [AppRoot](../app/src/main/java/com/mukhammadsodikh/uz/qalam/presentation/navigation/AppRoot.kt) ichida kuzatadi.
 - `AppViewModel` saqlash uchun [LedgerRepository](../app/src/main/java/com/mukhammadsodikh/uz/qalam/domain/repository/LedgerRepository.kt) interfeysiga murojaat qiladi. [SumoriApp](../app/src/main/java/com/mukhammadsodikh/uz/qalam/SumoriApp.kt) va [MainActivity](../app/src/main/java/com/mukhammadsodikh/uz/qalam/MainActivity.kt) kerakli obyektlarni ulaydi.
 - [LocalLedgerRepository](../app/src/main/java/com/mukhammadsodikh/uz/qalam/data/repository/LocalLedgerRepository.kt) yozuvlarni navbat bilan saqlaydi. Ketma-ket tahrirlarda kutayotgan holatlarning eng yangisini oladi. [Store](../app/src/main/java/com/mukhammadsodikh/uz/qalam/storage/Store.kt) Room bazasiga o‘zgargan yozuvlarni kiritadi. Saqlash xatosi yuz bersa, ekran qayta urinishni taklif qiladi.
+
+## Takroriy to‘lovlar
+
+[PlanEditor](../app/src/main/java/com/mukhammadsodikh/uz/qalam/feature/finance/PlanEditor.kt) ichida hisob, muddat va takrorlanish davri tanlanadi. [PaymentConfirmation](../app/src/main/java/com/mukhammadsodikh/uz/qalam/feature/finance/PaymentConfirmation.kt) summani, qoldiq qanday o‘zgarishini va keyingi sanani ko‘rsatadi. Hisob tanlanmasa, ilova balans o‘zgarmasligi haqida ogohlantiradi.
+
+[BillPayment](../app/src/main/java/com/mukhammadsodikh/uz/qalam/domain/model/BillPayment.kt) muddati kelgan davrni aniqlaydi. Xarajat faqat foydalanuvchi tasdiqlaganda yoziladi. Bir necha davr o‘tib ketgan bo‘lsa, to‘lovlar eng eski ochiq muddatdan boshlab bittadan tasdiqlanadi. Sumori bankka pul o‘tkazmaydi. Eslatma vaqti kelganda xarajatlar ham, balans ham o‘zgarmaydi.
+
+## O‘chirishni qaytarish
+
+[Undo.kt](../app/src/main/java/com/mukhammadsodikh/uz/qalam/presentation/Undo.kt) so‘nggi o‘chirishni ekrandagi xabar yo‘qolguncha qaytaradi. Shu orada kitobga yangi o‘zgarish yozilsa, avvalgi nusxani qaytarish bekor bo‘ladi. Qoralamadagi qatorni shu tahrirlash oynasida tiklash mumkin. Xabarlar alohida saqlanadi. Ularni qaytarish boshqa xabarlarning o‘qilgan holatini o‘zgartirmaydi.
 
 ## Yangi funksiya qo‘shish
 

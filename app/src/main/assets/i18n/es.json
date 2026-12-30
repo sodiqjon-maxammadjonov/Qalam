@@ -1,4 +1,8 @@
 {
+  "deleted": "Eliminado",
+  "undo": "Deshacer",
+  "nextPayment": "Próximo pago",
+  "noDebit": "No se ha elegido una cuenta. El gasto no cambiará ningún saldo.",
   "licenses": "Licencias",
   "about": "Sobre",
   "accent": "El acento color",

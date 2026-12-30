@@ -13,7 +13,7 @@ class QuickWidget : AppWidgetProvider() {
     override fun onUpdate(c: Context, manager: AppWidgetManager, ids: IntArray) {
         val v = RemoteViews(c.packageName, R.layout.widget)
         val t = Words(c, SYSTEM_LANGUAGE)
-        val descriptions = listOf(AppConfig.name, t("note"), t("expense"), t("quick"))
+        val descriptions = listOf(AppConfig.name(c), t("note"), t("expense"), t("quick"))
         listOf(R.id.action0, R.id.action1, R.id.action2, R.id.action3).forEachIndexed { index, id ->
             v.setOnClickPendingIntent(
                 id,

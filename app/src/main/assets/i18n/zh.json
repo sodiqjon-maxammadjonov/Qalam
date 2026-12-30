@@ -1,4 +1,8 @@
 {
+  "deleted": "已删除",
+  "undo": "撤销",
+  "nextPayment": "下次付款",
+  "noDebit": "未选择账户。支出将被记录，但不会影响账户余额。",
   "licenses": "许可证",
   "about": "關於",
   "accent": "焦点颜色",

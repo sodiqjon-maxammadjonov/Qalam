@@ -71,7 +71,7 @@ fun Ui.ReceiptCamera(
         val camera = controller ?: return
         if (hasFlash || flash || changingLight)
             runCatching { camera.enableTorch(false) }
-                .onFailure { android.util.Log.w(AppConfig.name, "Torch shutoff failed", it) }
+                .onFailure { android.util.Log.w(AppConfig.name(a), "Torch shutoff failed", it) }
         changingLight = false
     }
     fun toggleLight() {
@@ -199,7 +199,7 @@ fun Ui.ReceiptCamera(
             camera?.torchState?.removeObserver(torchObserver)
             if (camera != null && hasFlash)
                 runCatching { camera.enableTorch(false) }
-                    .onFailure { android.util.Log.w(AppConfig.name, "Torch shutoff failed", it) }
+                    .onFailure { android.util.Log.w(AppConfig.name(a), "Torch shutoff failed", it) }
             hasFlash = false
             flash = false
             changingLight = false
