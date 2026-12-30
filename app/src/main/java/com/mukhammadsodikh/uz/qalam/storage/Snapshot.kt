@@ -1,6 +1,12 @@
 package com.mukhammadsodikh.uz.qalam.storage
 
-import com.mukhammadsodikh.uz.qalam.*
+import com.mukhammadsodikh.uz.qalam.domain.model.Account
+import com.mukhammadsodikh.uz.qalam.domain.model.Bill
+import com.mukhammadsodikh.uz.qalam.domain.model.Budget
+import com.mukhammadsodikh.uz.qalam.domain.model.Entry
+import com.mukhammadsodikh.uz.qalam.domain.model.Goal
+import com.mukhammadsodikh.uz.qalam.domain.model.Ledger
+import com.mukhammadsodikh.uz.qalam.domain.model.Note
 
 // One durable snapshot. A conflated write may skip several UI states, so compare against the
 // last successful transaction, not against the last state offered by the editor.

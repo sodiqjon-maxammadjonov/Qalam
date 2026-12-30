@@ -25,7 +25,7 @@ Kotlin · Jetpack Compose · Android 8.0+ · Данные на устройст�
 
 ## Сборка
 
-Имя приложения, ссылка канала Telegram (`telegramUrl`), версия и уровни Android SDK задаются в [config/app.properties](config/app.properties). При сборке Gradle формирует ресурс имени и константы BuildConfig. В переводах подстановка `{appName}` использует это же имя. Идентификатор приложения сохраняется для совместимости обновлений.
+Имя приложения, ссылка канала Telegram (`telegramUrl`), версия и уровни Android SDK задаются в [config/app.properties](config/app.properties). При сборке Gradle формирует ресурс имени и класс `BuildConfig`. Экраны получают значения через `core/config/AppConfig.kt`. В переводах подстановка `{appName}` использует это же имя. Идентификатор приложения сохраняется для совместимости обновлений.
 
 Откройте в Android Studio папку с `settings.gradle.kts` и `gradlew`. Используйте Android Studio Rabbit 2 с последними исправлениями или совместимую новую версию. Установите Android SDK Platform 37.2 и Build Tools 36.0.0, выберите Gradle JDK 21 и дождитесь синхронизации. Первая сборка загружает зависимости из Google Maven, Maven Central и JitPack (только Tesseract4Android). Для обычного запуска в **Build Variants** выберите `debug` и нажмите **Run**.
 
@@ -57,7 +57,7 @@ Kotlin · Jetpack Compose · Android 8.0+ · Данные на устройст�
 
 Версии библиотек и плагины собраны в [gradle/libs.versions.toml](gradle/libs.versions.toml). Gradle автоматически создаёт типизированные обращения `libs.*`. Версии библиотек Compose согласует BOM. Плагин Compose Compiler следует версии Kotlin. AGP 9 включает поддержку Kotlin в Android-модуле, поэтому отдельный плагин `org.jetbrains.kotlin.android` здесь не применяется.
 
-В файле [BalanceCover.kt](app/src/main/java/com/mukhammadsodikh/uz/qalam/BalanceCover.kt) выберите **Split** или **Design**. Три превью показывают обложку в обычной теме, с увеличенным шрифтом на узком экране и в тёмной теме. Данные в превью условные.
+В файле [BalanceCover.kt](app/src/main/java/com/mukhammadsodikh/uz/qalam/presentation/components/BalanceCover.kt) выберите **Split** или **Design**. Три превью показывают обложку в обычной теме, с увеличенным шрифтом на узком экране и в тёмной теме. Данные в превью условные.
 
 Официальные материалы — [каталоги версий](https://developer.android.com/build/migrate-to-catalogs), [встроенный Kotlin](https://developer.android.com/build/migrate-to-built-in-kotlin), [AGP 9.5](https://developer.android.com/build/releases/agp-9-5-0-release-notes), [Compose BOM](https://developer.android.com/develop/ui/compose/bom) и [рекомендации по производительности](https://developer.android.com/develop/ui/compose/performance/bestpractices).
 
@@ -158,23 +158,25 @@ Kotlin · Jetpack Compose · Android 8.0+ · Данные на устройст�
 
 ## Исходный код
 
-В проекте один Android-модуль `app`. Модель `Book` публикует данные через неизменяемый интерфейс `StateFlow<Ledger>`. Корневой экран подписывается через `collectAsStateWithLifecycle()`. Обновление даты приостанавливается в фоне и возобновляется при возвращении на экран. Финансовая модель использует `BigDecimal` и календарные даты `java.time`. Фоновый обработчик сохраняет изменения в локальной базе Room. KSP генерирует код доступа к данным. Версии библиотек указаны в `gradle/libs.versions.toml`.
+В модуле `app` экраны сгруппированы по функциям. [Карта пакетов и примеры на узбекском](docs/ARCHITECTURE-uz.md) помогут найти нужный файл. Пути в таблице начинаются от [корневого пакета](app/src/main/java/com/mukhammadsodikh/uz/qalam).
 
-| Файлы | Задача |
+| Пакет или файл | Назначение |
 | --- | --- |
-| `Ledger.kt`, `LedgerAnalytics.kt` | Модель, расчёты и индексы для поиска связанных записей |
-| `Book.kt`, `SumoriApp.kt` | Состояние интерфейса, очередь сохранений и обновление напоминаний |
-| `storage/`, `Serialization.kt`, `app/schemas/` | Room, перенос прежних данных, запись изменений и история схем базы |
-| `MainActivity.kt`, `Design.kt`, `Icons.kt` | Навигация, системная аутентификация, тема, компоненты и иллюстрации |
-| `Overview.kt`, `BalanceCover.kt`, `History.kt` | Главный экран, быстрый ввод и фоновый поиск по истории |
-| `Notes.kt`, `NoteEditor.kt`, `NoteReader.kt` | Сетка заметок, редактор, просмотр, списки задач и вложения |
-| `Transactions.kt`, `Finance.kt`, `Insights.kt` | Операции, счета, бюджеты, календарь и статистика |
-| `Legacy.kt` | Однократный перенос данных Qalam и импорт старых копий |
-| `Flight.kt`, `FlightScene.kt` | Переход от системной заставки к анимации бумажной ласточки |
-| `ReceiptCamera.kt`, `ReceiptVision.kt`, `ReceiptOcr.kt` | CameraX, подсказки при съёмке, QR-код, обработка снимка и распознавание |
-| `ReceiptParser.kt`, `ReceiptReview.kt` | Разбор позиций, проверка и редактирование перед созданием операции |
-| `Settings.kt`, `Alerts.kt` | Звуки, каналы, напоминания и виджет |
-| `Backup.kt`, `Documents.kt` | Резервные копии, CSV, XLSX, PDF и PNG |
+| `MainActivity.kt`, `SumoriApp.kt`, `AlarmReceiver.kt`, `QuickWidget.kt` | Точки входа Android и подключение зависимостей |
+| `core/config`, `core/design`, `core/i18n` | Параметры приложения, тема, значки, переводы и форматирование |
+| `feature/notes`, `feature/home`, `feature/history` | Заметки, главный экран и история |
+| `feature/finance`, `feature/transactions`, `feature/statistics` | Счета, бюджеты, редактор операций и статистика |
+| `feature/quickentry`, `feature/receipts`, `feature/backup` | Быстрый ввод, сканирование и просмотр чеков, резервные копии |
+| `feature/settings`, `feature/notifications`, `feature/splash`, `feature/welcome` | Настройки, центр уведомлений, заставка и знакомство с приложением |
+| `presentation/state`, `presentation/navigation`, `presentation/components`, `presentation/documents` | Состояние, переходы, общие компоненты и выбор файлов |
+| `domain` | Модели, расчёты, разбор чеков, расписание и интерфейсы репозиториев |
+| `data`, `storage` | Репозитории, курсы валют, перенос данных Qalam, резервные копии и база Room |
+| `platform/notifications`, `platform/documents` | Системные оповещения и формирование документов |
+
+Пути от корня репозитория
+
+| Каталог | Содержимое |
+| --- | --- |
 | `app/src/main/assets/i18n` | 21 языковой набор. Русский, английский и узбекский написаны вручную. Для остальных нужна редакторская проверка. |
 | `app/src/main/res` | Обложки, адаптивная иконка, шрифты, векторы и звук |
 | `app/src/test` | Проверки расчётов, экспорта и интерфейса |

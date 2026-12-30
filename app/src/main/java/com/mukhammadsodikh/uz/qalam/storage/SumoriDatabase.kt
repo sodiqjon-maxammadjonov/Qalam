@@ -2,7 +2,18 @@ package com.mukhammadsodikh.uz.qalam.storage
 
 import android.content.Context
 import androidx.room.*
-import com.mukhammadsodikh.uz.qalam.*
+import com.mukhammadsodikh.uz.qalam.data.serialization.json
+import com.mukhammadsodikh.uz.qalam.domain.model.Account
+import com.mukhammadsodikh.uz.qalam.domain.model.Attachment
+import com.mukhammadsodikh.uz.qalam.domain.model.Bill
+import com.mukhammadsodikh.uz.qalam.domain.model.Budget
+import com.mukhammadsodikh.uz.qalam.domain.model.Entry
+import com.mukhammadsodikh.uz.qalam.domain.model.Goal
+import com.mukhammadsodikh.uz.qalam.domain.model.Item
+import com.mukhammadsodikh.uz.qalam.domain.model.Ledger
+import com.mukhammadsodikh.uz.qalam.domain.model.Note
+import com.mukhammadsodikh.uz.qalam.domain.model.Prefs
+import com.mukhammadsodikh.uz.qalam.domain.model.ReceiptLine
 
 @Entity(tableName = "settings")
 internal data class SettingsRow(
