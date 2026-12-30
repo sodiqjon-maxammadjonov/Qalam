@@ -56,7 +56,7 @@ Tarixda 150 tagacha eslatma saqlanadi. Sarlavha va matn tarix fayliga ko‘chiri
 - **Qaydlar**. Matn, muddat va vazifalar bitta fonda turadi. Bajarilgan qator ustidan chiziq tortiladi. Yangi qayd muqovasiz ochiladi. Avval tanlangan muqovalar o‘z joyida qoladi. Uzun ro‘yxat ochilganda Compose ko‘rinayotgan qatorlar va ularga yaqin qismini tayyorlaydi.
 - **Saqlash**. Room bazasida yettita jadval bor. Eski ma’lumotlar birinchi ochilishda ko‘chadi. Dastur yozilgan ma’lumotni qayta o‘qib, asl nusxa bilan solishtiradi. Xato chiqsa, tranzaksiya bekor qilinadi. Dastlabki fayllar qurilmada qoladi. Keyingi saqlashlarda faqat o‘zgargan yozuvlar va tartib raqamlari bazaga yoziladi.
 - **Tezlik**. Qidiruv va tarixni saralash fon oqimida ishlaydi. Hisoblar va qaydlarga bog‘langan xarajatlar guruhlanadi. Ilova yopiq paytida eslatmani tekshirish uchun barcha xarajatlarni yuklash talab etilmaydi.
-- **Tuzilish**. Ma’lumotlar bazasi `storage/` ichida. `Book.kt` ekranlar holatini, `LedgerAnalytics.kt` hisob-kitoblarni, `History.kt` qidiruvni, `NoteEditor.kt` tahrirlashni, `NoteReader.kt` ochilgan qaydni boshqaradi. Qalam’ning avvalgi ekranlari olib tashlandi. `Legacy.kt` eski ma’lumotlarni o‘qishda ishlatiladi.
+- [Loyiha tuzilishi](ARCHITECTURE-uz.md) bo‘yicha ekranlar `feature/` ichida, holat boshqaruvi `presentation/state/` ichida joylashgan. Hisob-kitoblar va qidiruv `domain/` ichida. `storage/` Room bilan ishlaydi. `data/migration/Legacy.kt` eski Qalam ma’lumotlarini o‘qiydi.
 
 ### Qolgan xavflar
 

@@ -1,57 +1,42 @@
 package com.mukhammadsodikh.uz.qalam
 
 import android.app.Application
-import androidx.compose.runtime.*
+import android.util.Log
+import com.mukhammadsodikh.uz.qalam.core.config.AppConfig
+import com.mukhammadsodikh.uz.qalam.data.rates.FrankfurterRepository
+import com.mukhammadsodikh.uz.qalam.data.repository.LocalLedgerRepository
+import com.mukhammadsodikh.uz.qalam.domain.model.Ledger
+import com.mukhammadsodikh.uz.qalam.domain.repository.ExchangeRateRepository
+import com.mukhammadsodikh.uz.qalam.domain.repository.LedgerRepository
+import com.mukhammadsodikh.uz.qalam.platform.notifications.Inbox
+import com.mukhammadsodikh.uz.qalam.platform.notifications.schedule
 import com.mukhammadsodikh.uz.qalam.storage.Store
-import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.*
-import kotlinx.coroutines.channels.Channel
 
 class SumoriApp : Application() {
     var launched = false
-    val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val pending = AtomicReference<Ledger?>()
-    private val writes = Channel<Ledger>(Channel.CONFLATED)
-    internal val inbox by lazy { Inbox(this) }
-    internal val store by lazy { Store(this) }
-    var writeError by mutableStateOf(false)
+    internal val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // Construct both disk-backed services on first use by the IO dispatcher.
+    internal val inboxProvider = lazy { Inbox(this) }
+    internal val inbox by inboxProvider
+    private val storeProvider = lazy { Store(this) }
+    private val store by storeProvider
 
-    internal fun enqueue(value: Ledger) {
-        pending.set(value)
-        writes.trySend(value)
+    internal val repository: LedgerRepository by lazy {
+        LocalLedgerRepository(storeProvider, io, ::scheduleSafely)
     }
-
-    // An Activity can be recreated while the writer is still committing an edit.
-    internal fun loadForUi(): Ledger = synchronized(store) { pending.get() ?: store.load() }
+    internal val exchangeRates: ExchangeRateRepository = FrankfurterRepository()
 
     fun refreshAlerts() {
         runCatching { synchronized(store) { scheduleSafely(store.forReminders()) } }
-            .onFailure { android.util.Log.w(BuildConfig.APP_NAME, "Cannot refresh reminders", it) }
+            .onFailure { Log.w(AppConfig.name, "Cannot refresh reminders", it) }
     }
 
-    fun scheduleSafely(data: Ledger) {
+    private fun scheduleSafely(data: Ledger) {
         try {
             schedule(this, data)
         } catch (e: RuntimeException) {
-            android.util.Log.w(BuildConfig.APP_NAME, "Unable to schedule reminders", e)
-        }
-    }
-
-    override fun onCreate() {
-        super.onCreate()
-        io.launch {
-            for (data in writes) {
-                val ok =
-                    runCatching {
-                            synchronized(store) {
-                                val remindersChanged = store.save(data)
-                                pending.compareAndSet(data, null)
-                                if (remindersChanged) scheduleSafely(data)
-                            }
-                        }
-                        .isSuccess
-                withContext(Dispatchers.Main) { writeError = !ok }
-            }
+            Log.w(AppConfig.name, "Unable to schedule reminders", e)
         }
     }
 }
